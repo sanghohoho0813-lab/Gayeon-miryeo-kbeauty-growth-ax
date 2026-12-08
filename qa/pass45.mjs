@@ -61,9 +61,9 @@ function parseCsv(text) {
   check("주 6행 (Week 0~5) · 마지막은 진행 중", rows.length === 6 && rows[0][0].startsWith("Week 0") && /진행 중/.test(rows[5][0]), JSON.stringify(rows.map((r) => r[0])));
   // 열: 0 주차 1 기간 2 COST 3 REVENUE 4 SCALE 5 생성 6 착수 7 완료 8 Proof 기록 9 확정 10 판매 행 11 고객 행동 12 Finder 세션
   check("W1 COST 27시간 · 생성 1 · 착수 1", rows[1][2] === "27" && rows[1][5] === "1" && rows[1][6] === "1", JSON.stringify(rows[1]));
-  check("W2 COST 6시간 · SCALE 1 · 완료 1 · Proof 기록 1 · 확정 1", rows[2][2] === "6" && rows[2][4] === "1" && rows[2][7] === "1" && rows[2][8] === "1" && rows[2][9] === "1", JSON.stringify(rows[2]));
+  check("W2 COST 6시간 · SCALE 1 · 완료 1 · Proof 기록 1 · 확정 1", rows[2][2] === "6" && rows[2][4] === "1" && rows[2][7] === "1" && rows[2][9] === "1" && rows[2][10] === "1", JSON.stringify(rows[2]));
   // 주간 리포트와 대조 (지난 주 5개)
-  const packCols = { "새 Action (RULE 감지)": 5, "승인 · 실행 착수": 6, "완료": 7, "Proof 기록": 8, "Proof 결과 확정": 9, "Finder 완료 세션": 12 };
+  const packCols = { "새 Action (RULE 감지)": 5, "승인 · 실행 착수": 6, "완료": 7, "Proof 기록": 9, "Proof 결과 확정": 10, "Finder 완료 세션": 13 }; // 8 = 대표 외 완료 (PASS 48)
   for (let k = 0; k <= 4; k++) {
     await go(p, `/ax/reports/weekly?w=${W(k)}`, 700);
     const bad = [];
@@ -81,7 +81,7 @@ function parseCsv(text) {
   const proofs = p.locator('[data-testid="pack-proofs"] li');
   check("Proof 목록 — 넣은 Proof 1건 · 결과 확정 · 전후 KPI", (await proofs.count()) >= 1 && /결과 확정/.test(await proofs.first().innerText()) && /재고 100개 → 재고 900개/.test(await proofs.first().innerText()));
   const people = await p.locator('[data-testid="pack-people"] tbody tr').allInnerTexts();
-  check("처리 참여 — 사람별(이름 그대로)", people.some((r) => /대표 \(Demo\)\s+1\s+0/.test(r)) && people.some((r) => /직원 \(Demo\)\s+0\s+1\s+1/.test(r)) && people.some((r) => /관리자 \(Demo\)\s+1/.test(r)), people.join(" | "));
+  check("처리 참여 — 사람별(이름 그대로 · 역할 열)", people.some((r) => /대표 \(Demo\)\s+대표\s+1\s+0/.test(r)) && people.some((r) => /직원 \(Demo\)\s+직원\s+0\s+1\s+1/.test(r)) && people.some((r) => /관리자 \(Demo\)\s+관리자\s+1/.test(r)), people.join(" | "));
   const ent = await p.locator('[data-testid="pack-enterprise"]').innerText();
   check("기업가치 — 완료 1건 중 Proof까지 1건 · 반복 방문 줄", /완료 1건 중 Proof까지 이어진 것 1건/.test(ent) && /2일 이상 다른 날에 행동이 있는 방문 \d+ \/ \d+세션/.test(ent), ent.slice(0, 200));
   // CSV

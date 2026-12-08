@@ -288,7 +288,7 @@ export const demoSource: DataSource = {
     mutate((db) => {
       const now = new Date().toISOString();
       db.actions = db.actions.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: now } : a));
-      if (t.from !== t.to || t.note) db.actionEvents.push({ id: newId("ae"), growthActionId: id, fromStatus: t.from, toStatus: t.to, note: t.note ?? null, actorName: t.actorName, createdAt: now });
+      if (t.from !== t.to || t.note) db.actionEvents.push({ id: newId("ae"), growthActionId: id, fromStatus: t.from, toStatus: t.to, note: t.note ?? null, actorName: t.actorName, actorRole: t.actorRole ?? null, createdAt: now });
     }),
   createProof: (p) => mutate((db) => void db.proofEvents.push({ ...p, id: newId("proof"), createdAt: new Date().toISOString() })),
   updateProof: (id, patch) => mutate((db) => void (db.proofEvents = db.proofEvents.map((p) => (p.id === id ? { ...p, ...patch } : p)))),

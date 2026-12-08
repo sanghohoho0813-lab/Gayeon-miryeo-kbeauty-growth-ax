@@ -224,6 +224,8 @@ export interface ActionEvent {
   toStatus: ActionStatus;
   note?: string | null;
   actorName: string;
+  /** 처리 당시 역할 (PASS 48, D-164) — Live는 서버가 로그인 계정의 역할로 채움(migration 012), 그 전 기록은 null */
+  actorRole?: Role | null;
   createdAt: string;
 }
 
@@ -254,6 +256,8 @@ export interface ProofEvent {
   kpiAfter: KpiSnapshot[];
   dataSource: "DEMO SEED" | "BROWSER DEMO" | "SUPABASE LIVE" | "MANUAL";
   actorName: string;
+  /** 기록 당시 역할 (PASS 48, D-164) — Live는 서버가 채움, 앱이 보내지 않음 */
+  actorRole?: Role | null;
   createdAt: string;
   resultConfirmedAt?: string | null;
   evidenceLink?: string | null;

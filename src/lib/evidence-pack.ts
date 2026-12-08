@@ -1,6 +1,6 @@
 import type { DataSnapshot } from "./data/source";
 import type { CsvRow } from "./export";
-import type { KpiKey, ProofEvent, ProofStatus } from "./types";
+import type { KpiKey, ProofEvent, ProofStatus, Role } from "./types";
 import { addDaysISO, daysBetween, todayISO } from "./date";
 import { activeBaseline, compareToBaseline, MONEY_KPIS, measureKpi, PROOF_TYPE_LABEL, type DateRange, type MoneyKpiDef, type MoneyKpiMeasure } from "./evidence";
 
@@ -33,6 +33,10 @@ export interface PackWeek {
   /** 고객 행동 수 · Finder 완료 세션 — 불러오지 않은 기간이면 null */
   customerEvents: number | null;
   finderSessions: number | null;
+  /** 완료 처리 — 대표 · 대표 외(관리자·직원) · 역할 확인 불가 (PASS 48, D-164) */
+  doneByOwner: number;
+  doneByOthers: number;
+  doneRoleUnknown: number;
 }
 
 export interface PackKpi extends MoneyKpiDef {
@@ -60,7 +64,16 @@ export interface PackProof {
   confirmedAt: string | null;
 }
 
-export interface PackPerson { name: string; started: number; done: number; proofs: number }
+/** 역할 출처 (PASS 48, D-164): 처리 당시 기록(migration 012) · 지금 구성원 목록(이메일) · Demo 역할 이름 */
+export type RoleSource = "recorded" | "members" | "name";
+export interface PackMember { email: string; role: Role }
+export interface PackPerson {
+  name: string; started: number; done: number; proofs: number;
+  /** 가장 최근 처리 기록의 역할 — 모르면 null('확인 불가') */
+  role: Role | null; roleSource: RoleSource | null;
+}
+export interface RoleTally { OWNER: number; ADMIN: number; STAFF: number; unknown: number }
+export interface DelegationSpan { label: string; /** 대표 외 완료 비율 (역할을 아는 완료만) */ share: number | null; known: number }
 
 export interface EvidencePack {
   live: boolean;
@@ -103,6 +116,17 @@ export interface EvidencePack {
     topConcerns: { concern: string; count: number }[];
   };
   people: PackPerson[];
+  /** 대표 개인의존도 (EVIDENCE_PLAN §4 'STAFF 처리 Action 비율') — 역할은 이름으로 짐작하지 않는다 (PASS 48, D-164) */
+  delegation: {
+    started: RoleTally; done: RoleTally; proofs: RoleTally;
+    /** 완료 처리 중 대표 외(관리자·직원) 비율 — 역할을 아는 완료만. 없으면 null */
+    othersShare: number | null;
+    othersKnown: number;
+    /** 착수·완료·Proof 기록의 역할 출처별 수 */
+    sources: Record<RoleSource | "unknown", number>;
+    /** 처음 4주 vs 최근 4주 (Pilot이면 Week 1~4 vs 마지막 4주 — 겹치면 null) */
+    trend: { early: DelegationSpan; recent: DelegationSpan } | null;
+  };
   techAssets: { kind: string; status: string; title?: string; referenceNo?: string }[];
   provenance: { proofBySource: Record<string, number>; actionsByMethod: Record<string, number> };
   /** 기준값을 잠그지 않은 KPI 등 채워야 할 것 */
@@ -113,6 +137,20 @@ const seoul = (iso: string) => todayISO(new Date(iso));
 const inR = (iso: string, r: DateRange) => { const d = seoul(iso); return d >= r.from && d <= r.to; };
 const dayIn = (d: string, r: DateRange) => d >= r.from && d <= r.to;
 const snapText = (k: { label: string; value: string }[] | null | undefined) => (k ?? []).map((x) => `${x.label} ${x.value}`).join(" · ");
+
+const DEMO_ROLE_NAME: Record<string, Role> = { "대표 (Demo)": "OWNER", "관리자 (Demo)": "ADMIN", "직원 (Demo)": "STAFF" };
+const ROLES: Role[] = ["OWNER", "ADMIN", "STAFF"];
+/** 처리한 사람의 역할 — 처리 당시 기록 → 지금 구성원 목록(Live 이메일) → Demo 역할 이름(Demo만) → 확인 불가.
+    이름에 '대표'가 들어 있다고 대표로 보지 않는다. */
+export function resolveActorRole(name: string, recorded: Role | null | undefined, members: Map<string, Role> | null, live: boolean): { role: Role | null; source: RoleSource | null } {
+  if (recorded && ROLES.includes(recorded)) return { role: recorded, source: "recorded" };
+  const fromList = members?.get((name ?? "").trim().toLowerCase());
+  if (fromList) return { role: fromList, source: "members" };
+  if (!live && DEMO_ROLE_NAME[name]) return { role: DEMO_ROLE_NAME[name], source: "name" };
+  return { role: null, source: null };
+}
+const tally = (): RoleTally => ({ OWNER: 0, ADMIN: 0, STAFF: 0, unknown: 0 });
+const othersOf = (t: RoleTally) => { const known = t.OWNER + t.ADMIN + t.STAFF; return { share: known ? (t.ADMIN + t.STAFF) / known : null, known }; };
 
 /** 주 구간 만들기 */
 function weekRanges(pilotStart: string | null, today: string): { week: number | null; label: string; from: string; to: string; partial: boolean }[] {
@@ -134,7 +172,9 @@ function weekRanges(pilotStart: string | null, today: string): { week: number | 
   });
 }
 
-export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean): EvidencePack {
+export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean, opts: { members?: PackMember[] | null } = {}): EvidencePack {
+  const memberMap = opts.members ? new Map(opts.members.map((m) => [m.email.trim().toLowerCase(), m.role])) : null;
+  const roleOf = (name: string, recorded: Role | null | undefined) => resolveActorRole(name, recorded, memberMap, live);
   const pilotStart = s.org.pilotStartedOn ?? null;
   const currentWeek = pilotStart ? Math.floor(daysBetween(pilotStart, today) / 7) : null;
   const started = pilotStart != null && currentWeek != null && currentWeek >= 0;
@@ -147,6 +187,7 @@ export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean)
     const r = { from: w.from, to: w.to };
     const kpi = Object.fromEntries(MONEY_KPIS.map((d) => { const m = measureKpi(s, d.key, r); return [d.key, { value: m.value, sample: m.sample }]; })) as PackWeek["kpi"];
     const ev = s.actionEvents.filter((e) => inR(e.createdAt, r));
+    const doneRoles = ev.filter((e) => e.toStatus === "DONE").map((e) => roleOf(e.actorName, e.actorRole).role);
     const covered = eventsCovered(r);
     const ce = covered ? s.customerEvents.filter((e) => inR(e.createdAt, r)) : [];
     return {
@@ -160,6 +201,9 @@ export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean)
       salesRows: s.sales.filter((x) => dayIn(x.saleDate, r)).length,
       customerEvents: covered ? ce.length : null,
       finderSessions: covered ? new Set(ce.filter((e) => e.eventType === "finder_complete").map((e) => e.sessionId)).size : null,
+      doneByOwner: doneRoles.filter((x) => x === "OWNER").length,
+      doneByOthers: doneRoles.filter((x) => x === "ADMIN" || x === "STAFF").length,
+      doneRoleUnknown: doneRoles.filter((x) => x == null).length,
     };
   });
 
@@ -210,11 +254,34 @@ export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean)
   for (const e of ce) if (e.eventType === "finder_complete") for (const c of (Array.isArray(e.payload?.concerns) ? e.payload!.concerns as unknown[] : [])) if (typeof c === "string") concern.set(c, (concern.get(c) ?? 0) + 1);
   const sessionsOf = (t: string) => new Set(ce.filter((e) => e.eventType === t).map((e) => e.sessionId)).size;
 
-  // 처리 참여자 — 상태를 바꾼 사람(착수·완료)과 Proof를 기록한 사람
+  // 처리 참여자 — 상태를 바꾼 사람(착수·완료)과 Proof를 기록한 사람. 역할은 기록마다 따로 찾는다 (PASS 48, D-164)
   const people = new Map<string, PackPerson>();
-  const person = (name: string) => people.get(name) ?? people.set(name, { name, started: 0, done: 0, proofs: 0 }).get(name)!;
-  for (const e of evs) { if (e.toStatus === "IN_PROGRESS") person(e.actorName || "-").started++; if (e.toStatus === "DONE") person(e.actorName || "-").done++; }
-  for (const p of s.proofEvents.filter((x) => inPack(x.createdAt))) person(p.actorName || "-").proofs++;
+  const lastAt = new Map<string, string>();
+  const deleg = { started: tally(), done: tally(), proofs: tally() };
+  const sources: Record<RoleSource | "unknown", number> = { recorded: 0, members: 0, name: 0, unknown: 0 };
+  const touch = (name: string, recorded: Role | null | undefined, at: string, kind: "started" | "done" | "proofs") => {
+    const key = name || "-";
+    const r = roleOf(key, recorded);
+    const x = people.get(key) ?? people.set(key, { name: key, started: 0, done: 0, proofs: 0, role: null, roleSource: null }).get(key)!;
+    x[kind]++;
+    if (at >= (lastAt.get(key) ?? "")) { lastAt.set(key, at); x.role = r.role; x.roleSource = r.source; }
+    deleg[kind][r.role ?? "unknown"]++;
+    sources[r.source ?? "unknown"]++;
+  };
+  for (const e of evs) { if (e.toStatus === "IN_PROGRESS") touch(e.actorName, e.actorRole, e.createdAt, "started"); if (e.toStatus === "DONE") touch(e.actorName, e.actorRole, e.createdAt, "done"); }
+  for (const p of s.proofEvents.filter((x) => inPack(x.createdAt))) touch(p.actorName, p.actorRole, p.createdAt, "proofs");
+  // 처음 4주 vs 최근 4주 — 겹치지 않을 때만
+  const span = (ws: PackWeek[], label: string): DelegationSpan => {
+    const owner = ws.reduce((a, w) => a + w.doneByOwner, 0), others = ws.reduce((a, w) => a + w.doneByOthers, 0);
+    return { label, share: owner + others ? others / (owner + others) : null, known: owner + others };
+  };
+  let trend: EvidencePack["delegation"]["trend"] = null;
+  if (pilotStart && started) {
+    const cur = Math.min(PACK_WEEKS, currentWeek!);
+    if (cur >= 8) trend = { early: span(weeks.filter((w) => w.week! >= 1 && w.week! <= 4), "Week 1~4"), recent: span(weeks.filter((w) => w.week! >= cur - 3), `Week ${cur - 3}~${cur}`) };
+  } else if (!pilotStart && weeks.length === PACK_WEEKS + 1) {
+    trend = { early: span(weeks.slice(0, 4), `${PACK_WEEKS}~${PACK_WEEKS - 3}주 전`), recent: span(weeks.slice(-4), "최근 4주") };
+  }
 
   const count = <T,>(list: T[], key: (x: T) => string) => list.reduce<Record<string, number>>((a, x) => { const k = key(x); a[k] = (a[k] ?? 0) + 1; return a; }, {});
   const gaps = [
@@ -224,6 +291,7 @@ export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean)
     ...kpis.filter((k) => !k.baseline).map((k) => `${k.key} Baseline 미잠금 — 변화(개선률)를 표시하지 않습니다`),
     proofs.filter((p) => p.status === "RESULT_CONFIRMED").length === 0 && "대표가 결과를 확정한 Proof 없음",
     custFrom && `고객 행동은 ${custFrom}부터만 불러옵니다(최근 60일) — 그 앞 주의 고객 숫자는 비워 둡니다`,
+    sources.unknown > 0 && `역할을 확인할 수 없는 처리 기록 ${sources.unknown}건 (구성원 목록에 없는 사람 등) — 대표 외 비율에서 뺐습니다`,
   ].filter(Boolean) as string[];
 
   return {
@@ -250,6 +318,7 @@ export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean)
       topConcerns: [...concern.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => ({ concern: c, count: n })),
     },
     people: [...people.values()].sort((a, b) => b.done + b.started + b.proofs - (a.done + a.started + a.proofs)),
+    delegation: { ...deleg, ...(() => { const o = othersOf(deleg.done); return { othersShare: o.share, othersKnown: o.known }; })(), sources, trend },
     techAssets: s.techAssets.filter((t) => t.status !== "미확인").map((t) => ({ kind: t.kind, status: t.status, title: t.title, referenceNo: t.referenceNo })),
     provenance: { proofBySource: count(proofs, (p) => p.dataSource), actionsByMethod: count(acts, (a) => a.decisionMethod) },
     gaps,
@@ -286,6 +355,7 @@ export function packWeeksCsv(p: EvidencePack): CsvRow[] {
     "Action 생성": w.actionsCreated, "실행 착수": w.actionsStarted, 완료: w.actionsDone, "보류·제외": w.actionsDismissed,
     "Proof 기록": w.proofsRecorded, "Proof 결과 확정": w.proofsConfirmed, "판매 기록 행": w.salesRows,
     "고객 행동": w.customerEvents ?? "불러오지 않음", "Finder 완료 세션": w.finderSessions ?? "불러오지 않음",
+    "완료(대표)": w.doneByOwner, "완료(대표 외)": w.doneByOthers, "완료(역할 모름)": w.doneRoleUnknown,
   }));
 }
 

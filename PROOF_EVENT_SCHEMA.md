@@ -18,6 +18,7 @@ DB: `public.proof_events` (supabase/migrations/001_base_schema.sql) · TS: `Proo
 | kpi_after | jsonb | 완료 시점 자동 스냅샷 + 수동 입력 |
 | data_source | text | DEMO SEED / BROWSER DEMO / SUPABASE LIVE / MANUAL |
 | user_id | uuid/text | 결과 기록자 |
+| actor_role | text | 기록 당시 역할 OWNER·ADMIN·STAFF — 서버가 로그인 계정의 역할로 채움, 변경 불가 (migration 012, PASS 48 · D-164). 012 전 기록은 null |
 | created_at | timestamptz | 생성 |
 | result_confirmed_at | timestamptz | OWNER 확정 시각 |
 | evidence_link | text | 증빙 URL (선택) |

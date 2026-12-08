@@ -24,6 +24,7 @@ import type {
   MonthlyTarget,
   ImportBatch,
   ImportKind,
+  Role,
 } from "../types";
 import type { DataMode } from "../config";
 
@@ -78,6 +79,8 @@ export interface ActionTransition {
   to: ActionStatus;
   note?: string;
   actorName: string;
+  /** Demo가 기록에 남기는 역할. Live는 보내지 않는다 — 서버가 로그인 계정의 역할로 채운다(위장 불가, migration 012) */
+  actorRole?: Role;
 }
 
 export interface DataSource {

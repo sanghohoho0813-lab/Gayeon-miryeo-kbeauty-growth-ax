@@ -212,7 +212,7 @@ export default function ReportsPage() {
 
       {lockKpi && <BaselineLockModal kpi={lockKpi} range={range} onClose={() => setLockKpi(null)} />}
       {manual && <ManualProof onClose={() => setManual(false)} onSave={(p) => void saving.once(async () => {
-        try { await run((s) => s.createProof({ ...p, actorName, dataSource: "MANUAL", status: "RECORDED" })); toast("수동 Proof를 기록했습니다"); setManual(false); } catch (e) { toast(e instanceof Error ? e.message : "실패", "error"); }
+        try { await run((s) => s.createProof({ ...p, actorName, actorRole: role, dataSource: "MANUAL", status: "RECORDED" })); toast("수동 Proof를 기록했습니다"); setManual(false); } catch (e) { toast(e instanceof Error ? e.message : "실패", "error"); }
       })} />}
     </div>
   );

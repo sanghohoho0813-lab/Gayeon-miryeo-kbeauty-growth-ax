@@ -53,7 +53,7 @@ function anonClient(): SupabaseClient {
   return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "miryeo-readiness-anon" } });
 }
 
-const SCHEMA: { id: string; label: string; probes: [string, string?][]; rpc?: string; file: string }[] = [
+const SCHEMA: { id: string; label: string; probes: [string, string?][]; rpc?: string; file: string; /** 없어도 앱은 동작 — 없으면 주의(warn) */ optional?: boolean }[] = [
   { id: "m001", label: "기본 테이블 (001·002)", probes: [["organizations"], ["organization_members", "user_id"], ["products"], ["sales_records"], ["customer_events"], ["growth_actions"], ["proof_events"]], file: "001·002" },
   { id: "m005", label: "Baseline·AX OWNER (005)", probes: [["kpi_baselines"], ["organizations", "ax_owner_name"]], file: "005" },
   { id: "m006", label: "고객 이벤트 한도 (006)", probes: [], rpc: "event_limits", file: "006" },
@@ -62,6 +62,7 @@ const SCHEMA: { id: string; label: string; probes: [string, string?][]; rpc?: st
   { id: "m009", label: "운영 기준값 (009)", probes: [["organizations", "planning"]], file: "009" },
   { id: "m010", label: "채널별 판매 입력 주기 (010)", probes: [["channels", "input_cycle"]], file: "010" },
   { id: "m011", label: "파일 가져오기 기록·되돌리기 (011)", probes: [["import_batches"], ["sales_records", "import_batch_id"], ["settlements", "import_batch_id"]], file: "011" },
+  { id: "m012", label: "처리 당시 역할 기록 (012)", probes: [["action_events", "actor_role"], ["proof_events", "actor_role"]], file: "012", optional: true },
 ];
 
 /* 익명에게 0행이어야 하는 테이블 — 구성원에게 보이는 행 수와 비교 */
@@ -106,8 +107,8 @@ export async function runReadiness(input: ReadinessInput): Promise<Check[]> {
       const errors = results.filter((x) => x.r.state === "error");
       add({
         id: m.id, group: "데이터베이스", label: m.label,
-        status: missing.length ? "fail" : errors.length ? "warn" : "ok",
-        detail: missing.length ? `없음: ${missing.join(", ")}` : errors.length ? `확인 실패: ${errors[0].r.message}` : "적용됨",
+        status: missing.length ? (m.optional ? "warn" : "fail") : errors.length ? "warn" : "ok",
+        detail: missing.length ? `없음: ${missing.join(", ")}${m.optional ? " — 앱은 동작하지만 Evidence Pack의 역할은 지금 구성원 목록 기준" : ""}` : errors.length ? `확인 실패: ${errors[0].r.message}` : "적용됨",
         fix: missing.length ? `Supabase SQL Editor에서 migration ${m.file} 실행 (새 프로젝트면 supabase/setup_all.sql 한 번에)` : undefined,
       });
     }

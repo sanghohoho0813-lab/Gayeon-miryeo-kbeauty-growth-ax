@@ -7,7 +7,7 @@ import { uuidv4 } from "./source";
 import type {
   B2BAccount, Channel, CustomerEvent, CustomerProfile, ExportRecord, GrowthAction, ActionEvent,
   CustomerAccount, CustomerPurchase, ImportBatch, Inventory, KpiBaseline, Product, ProductionPlan, ProofEvent, SalesRecord, Settlement, TechAsset,
-  OrgSettings,
+  OrgSettings, Role,
 } from "../types";
 
 /* LIVE 저장소 — Supabase만 사용. 오류는 그대로 throw → 화면에서 Error State.
@@ -50,11 +50,13 @@ const toAction = (r: Row): GrowthAction => ({
   approvedBy: r.approved_by, approvedAt: r.approved_at, executionNote: r.execution_note, resultNote: r.result_note, dismissReason: r.dismiss_reason,
   customerEffect: r.customer_effect, kpiBefore: r.kpi_before, kpiAfter: r.kpi_after, createdAt: r.created_at, updatedAt: r.updated_at,
 });
-const toActionEvent = (r: Row): ActionEvent => ({ id: r.id, growthActionId: r.growth_action_id, fromStatus: r.from_status, toStatus: r.to_status, note: r.note, actorName: r.actor_name ?? "-", createdAt: r.created_at });
-const toProof = (r: Row): ProofEvent => ({
+// 처리 당시 역할 (PASS 48, D-164) — migration 012 전이면 열이 없어 null. 정해진 값만
+const roleCol = (v: unknown): Role | null => (v === "OWNER" || v === "ADMIN" || v === "STAFF" ? v : null);
+export const toActionEvent = (r: Row): ActionEvent => ({ id: r.id, growthActionId: r.growth_action_id, fromStatus: r.from_status, toStatus: r.to_status, note: r.note, actorName: r.actor_name ?? "-", actorRole: roleCol(r.actor_role), createdAt: r.created_at });
+export const toProof = (r: Row): ProofEvent => ({
   id: r.id, growthActionId: r.growth_action_id, eventType: r.event_type, trigger: r.trigger, decision: r.decision, decisionMethod: r.decision_method,
   why: r.why ?? "", humanApproval: r.human_approval ?? "", action: r.action ?? "", result: r.result ?? "", kpiBefore: r.kpi_before ?? [], kpiAfter: r.kpi_after ?? [],
-  dataSource: r.data_source, actorName: r.actor_name ?? "-", createdAt: r.created_at, resultConfirmedAt: r.result_confirmed_at, evidenceLink: r.evidence_link, status: r.status,
+  dataSource: r.data_source, actorName: r.actor_name ?? "-", actorRole: roleCol(r.actor_role), createdAt: r.created_at, resultConfirmedAt: r.result_confirmed_at, evidenceLink: r.evidence_link, status: r.status,
 });
 const toTech = (r: Row): TechAsset => ({ id: r.id, kind: r.kind, title: r.title ?? undefined, status: r.status, referenceNo: r.reference_no ?? undefined, note: r.note ?? undefined, updatedAt: r.updated_at });
 

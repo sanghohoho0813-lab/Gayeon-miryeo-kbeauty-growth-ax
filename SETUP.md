@@ -12,8 +12,8 @@ Demo 모드: Seed + 브라우저 저장소. 설정 > Demo 초기화로 원상복
 
 ### [SUPABASE]
 1. Supabase Project 생성(또는 기존 Project 확인)
-2. **새 프로젝트(권장)**: SQL Editor에 `supabase/setup_all.sql` 전체를 붙여 넣고 Run — 001·002·003·005·006·007·008·009·010·011을 한 트랜잭션으로 설치 (실패하면 아무것도 바뀌지 않음, 004 Demo seed 제외). 이미 일부를 실행한 프로젝트는 아래처럼 남은 번호만 실행.
-   - 개별 실행 순서: `001_base_schema.sql` → `002_indexes.sql` → `003_rls.sql` → **`005_pilot_v2_pass2.sql`** → **`006_event_guard.sql`** → **`007_stage2_customers_settlements.sql`** → **`008_pass10_leadtime_targets.sql`** → **`009_pass15_planning.sql`** → **`010_pass27_channel_input_cycle.sql`** → **`011_pass28_import_batches.sql`**
+2. **새 프로젝트(권장)**: SQL Editor에 `supabase/setup_all.sql` 전체를 붙여 넣고 Run — 001·002·003·005·006·007·008·009·010·011·012를 한 트랜잭션으로 설치 (실패하면 아무것도 바뀌지 않음, 004 Demo seed 제외). 이미 일부를 실행한 프로젝트는 아래처럼 남은 번호만 실행.
+   - 개별 실행 순서: `001_base_schema.sql` → `002_indexes.sql` → `003_rls.sql` → **`005_pilot_v2_pass2.sql`** → **`006_event_guard.sql`** → **`007_stage2_customers_settlements.sql`** → **`008_pass10_leadtime_targets.sql`** → **`009_pass15_planning.sql`** → **`010_pass27_channel_input_cycle.sql`** → **`011_pass28_import_batches.sql`** → **`012_pass48_actor_role.sql`**
    - **005는 필수**: Baseline Lock, Action 상태 가드, 고객 이벤트 익명 기록 정책 수정(003만으로는 고객 이벤트가 기록되지 않음), Realtime 등록
    - `004_seed_demo_optional.sql`은 동작 확인용 (실운영 DB에는 선택)
    - **006 권장(고객 화면 공개 전 필수)**: 익명 이벤트 한도·서버 시각 강제
@@ -22,7 +22,8 @@ Demo 모드: Seed + 브라우저 저장소. 설정 > Demo 초기화로 원상복
    - **009 필수 (PASS 15)**: 운영 기준값 `organizations.planning`(안전일수·입고 후 일수·생산 단위·사후 성과 기간, 대표만 수정, 범위 CHECK). 없으면 기본값으로 계산하고, 저장할 때 'migration 009 적용 여부를 확인하세요' 오류 — 공개 전 점검(`/ax/system`)이 009 적용 여부를 확인
    - **010 필수 (PASS 27)**: 채널별 판매 입력 주기 `channels.input_cycle`(매일·주 1회·월 1회, 기본 매일 = 지금과 같은 계산). 없어도 '매일' 채널은 저장되지만, 주·월로 바꾸면 'migration 010 적용 여부를 확인하세요' 오류 — 공개 전 점검(`/ax/system`)이 010 적용 여부를 확인
    - **011 필수 (PASS 28)**: 파일 가져오기 기록·되돌리기 `import_batches` + `sales_records/settlements.import_batch_id` + RPC `undo_import`(한 트랜잭션). 없어도 파일 가져오기는 되지만 기록·되돌리기가 꺼지고 데이터 관리에 안내 한 줄 — 공개 전 점검이 011 적용 여부를 확인
-   - 이미 적용한 번호 이후만 추가 실행하면 됨 (005~011 재실행 안전)
+   - **012 권장 (PASS 48)**: 처리 당시 역할 `action_events/proof_events.actor_role` — 서버가 로그인 계정의 역할로 채운다(앱이 보내지 않음, 바꿀 수 없음). Evidence Pack의 '대표 외 처리 비율'을 처리 당시 역할로 센다. 없어도 앱은 그대로 동작하고, 역할은 지금 구성원 목록 기준으로 보충 — 공개 전 점검이 '주의'로 표시
+   - 이미 적용한 번호 이후만 추가 실행하면 됨 (005~012 재실행 안전)
 3. Authentication > Users에서 OWNER 계정 생성 (email + password)
 
 ### [ENV] (`.env.local` 또는 Vercel Environment Variables)

@@ -18,6 +18,7 @@ PASS 35부터는 다시 만든 검수를 이 폴더에 두고, 회차마다 `pas
 | `pass44.mjs` | PASS 44 검수 — 숫자 근거: 근거의 값 = 대시보드 카드의 글 · 내려받은 CSV 합 = 값 · 주소로 바로 열기 · 권한 · 390 · axe (D-159) |
 | `pass45.mjs` | PASS 45 검수 — 12주 Evidence Pack: Pilot 시작일을 월요일로 두고 Pack의 주별 숫자 = 주간 리포트의 같은 주 · KPI 비교·Baseline · Proof 목록 · CSV · 인쇄 · 직원 권한 · 390 · axe (D-160) |
 | `pass46.mjs` | PASS 46 검수 — 월별 실적 숫자 근거(고른 달: 값 = 카드 · CSV 합 = 값 · 기간 그 달) · 착수 일정 'D-0' 없음·'마감 지남' 칩은 어제 이전만, 표·목록 두 화면 폭 (D-161) |
+| `pass48.mjs` | PASS 48 검수 — Evidence Pack 대표 외 처리 비율·처음/최근 4주·주별 열·CSV 합·사람별 역할 + 실제 처리(대표 승인 → 직원 완료)에서 처리 당시 역할 기록 (D-164) |
 | `numbers.mjs` | 숫자 대조 (PASS 43, D-154 ~ D-156) — 자료를 바꿔 가며(채널 끄기·막 팔리기 시작한 상품·판매 없는 상품·입력 지연·미래 날짜·이번 달 입력 전) 화면 사이 같은 숫자·라벨대로 센 값인지 |
 | `load-ts.mjs` | 단위 검수용 — `src/lib`의 순수 계산 모듈을 그 자리에서 옮겨 불러온다 (가져오기 경로를 따라감) |
 | `perf.mjs` | 첫 화면 성능 — 화면별 첫 로드 JS 크기·차트·Supabase 포함 여부·기준선, 휴대폰 조건 FCP·LCP·CLS·TBT (PASS 38, D-139 ~ D-141). `PERF_ONLY=size`면 크기만 |
@@ -28,6 +29,7 @@ PASS 35부터는 다시 만든 검수를 이 폴더에 두고, 회차마다 `pas
 | `unit45.mjs` | 단위 — 12주 Evidence Pack(`evidence-pack.ts`): 주차·주별 KPI·비교 구간·Baseline 변화·Proof·고객·참여·출처·Live 60일·Pilot 미지정·시작 전·12주 지남·CSV (PASS 45, D-160) |
 | `unit46.mjs` | 단위 — 착수 마감 '오늘 마감'·월 단위 채널 유예·월별 숫자 근거 + 기록 시각의 한국 날짜(`kstDay`) (PASS 46, D-161 · D-162) |
 | `unit47.mjs` | 단위 — Live Evidence Pack 고객 행동 12주 불러오기: 흉내 낸 Supabase(한 번에 1,000행)로 나눠 받기·합치기 (PASS 47, D-163) |
+| `unit48.mjs` | 단위 — 처리한 사람의 역할(기록 → 구성원 목록 → Demo 이름 → 확인 불가) · 대표 외 완료 비율 · Live 행 변환 (PASS 48, D-164) |
 | `unit43.mjs` | 단위 — 핵심 계산을 손으로 계산한 기댓값과 대조: 성장률·신규·판매속도·재고 상태·추천 생산량·채널·KPI·월별·월 목표·사업화 자료·사후 성과·파일 값 읽기·나눠 받기 (PASS 43, D-154 ~ D-158) |
 | `unit41.mjs` | 단위 — 다음 자정까지(`date.ts`) · 묶음 오류 판별·한 번만 새로고침(`chunk-error.ts`) · 고객 저장값 정리(`beauty-store.ts`) · 새 버전 판별(`build-version.ts`) · 오류 기록(`error-log.ts`) |
 
@@ -48,6 +50,7 @@ node qa/unit44.mjs
 node qa/unit45.mjs
 node qa/unit46.mjs
 node qa/unit47.mjs
+node qa/unit48.mjs
 node qa/sweep.mjs
 AXE_PATH=… node qa/a11y.mjs
 AXE_PATH=… node qa/pass35.mjs
@@ -60,6 +63,7 @@ node qa/numbers.mjs
 AXE_PATH=… node qa/pass44.mjs
 AXE_PATH=… node qa/pass45.mjs
 AXE_PATH=… node qa/pass46.mjs
+AXE_PATH=… node qa/pass48.mjs
 node qa/perf.mjs
 ```
 - 계산식·기간·라벨을 고치면 `unit43`과 `numbers`를 함께 돌린다. 시연 자료는 12개월이 꽉 차 있어, 새 상품·첫 몇 주·입력 지연에서만 나오는 결함은 시연 화면으로는 안 보인다(D-154).

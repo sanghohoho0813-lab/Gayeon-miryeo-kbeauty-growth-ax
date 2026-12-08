@@ -114,7 +114,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
   return (
     <Drawer open onClose={onClose} title={a.title} toolbar={toolbar} bodyKey={a.id} footer={a.status === "NEW" ? (
       // 첫 단계 버튼은 아래에 고정 — 근거가 길어도 스크롤 없이 누를 수 있게 (PASS 15)
-      <button className="btn-primary w-full" disabled={busy} onClick={() => act("검토 완료로 표시했습니다", () => run((s) => s.updateAction(a.id, { status: "REVIEWED" }, { from: "NEW", to: "REVIEWED", actorName })))}>
+      <button className="btn-primary w-full" disabled={busy} onClick={() => act("검토 완료로 표시했습니다", () => run((s) => s.updateAction(a.id, { status: "REVIEWED" }, { from: "NEW", to: "REVIEWED", actorName, actorRole: role })))}>
         <ClipboardCheck size={17} aria-hidden /> 근거 확인 — 검토 완료
       </button>
     ) : undefined}>
@@ -183,7 +183,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
               <button
                 className="btn-primary mt-3 w-full"
                 disabled={busy || !assignee.trim()}
-                onClick={() => act("승인했습니다 — 실행 단계로 이동", () => run((s) => s.updateAction(a.id, { status: "IN_PROGRESS", assigneeName: assignee.trim(), approvedBy: actorName, approvedAt: new Date().toISOString(), kpiBefore: current }, { from: "REVIEWED", to: "IN_PROGRESS", note: `승인 · 담당 ${assignee.trim()}`, actorName })))}
+                onClick={() => act("승인했습니다 — 실행 단계로 이동", () => run((s) => s.updateAction(a.id, { status: "IN_PROGRESS", assigneeName: assignee.trim(), approvedBy: actorName, approvedAt: new Date().toISOString(), kpiBefore: current }, { from: "REVIEWED", to: "IN_PROGRESS", note: `승인 · 담당 ${assignee.trim()}`, actorName, actorRole: role })))}
               >
                 <PlayCircle size={17} aria-hidden /> 승인하고 실행 시작
               </button>
@@ -201,7 +201,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
               <div>
                 <label className="field-label" htmlFor="exec">실행 메모 (실제로 한 일)</label>
                 <textarea id="exec" className="field" placeholder="예: OEM 파트너에 추가 생산 1,200개 요청 (납기 3주)" value={note} onChange={(e) => setNote(e.target.value)} />
-                <button className="btn-secondary mt-2" disabled={busy || !note.trim()} onClick={() => act("실행 메모를 저장했습니다", async () => { await run((s) => s.updateAction(a.id, { executionNote: note.trim() }, { from: "IN_PROGRESS", to: "IN_PROGRESS", note: note.trim(), actorName })); setNote(""); })}>
+                <button className="btn-secondary mt-2" disabled={busy || !note.trim()} onClick={() => act("실행 메모를 저장했습니다", async () => { await run((s) => s.updateAction(a.id, { executionNote: note.trim() }, { from: "IN_PROGRESS", to: "IN_PROGRESS", note: note.trim(), actorName, actorRole: role })); setNote(""); })}>
                   메모 저장
                 </button>
                 {a.executionNote && <p className="mt-2 text-[0.85rem] text-ink-soft">최근 메모: {a.executionNote}</p>}
@@ -227,7 +227,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
                   act("결과를 기록했습니다 — Proof Event 생성", async () => {
                     await run(async (s) => {
                       const after = current;
-                      await s.updateAction(a.id, { status: "DONE", resultNote: result.trim(), kpiAfter: after, customerEffect: feature ? "feature_product" : null }, { from: "IN_PROGRESS", to: "DONE", note: result.trim(), actorName });
+                      await s.updateAction(a.id, { status: "DONE", resultNote: result.trim(), kpiAfter: after, customerEffect: feature ? "feature_product" : null }, { from: "IN_PROGRESS", to: "DONE", note: result.trim(), actorName, actorRole: role });
                       if (feature && product) await s.setProductFeatured(product.id, new Date(Date.now() + 14 * 86_400_000).toISOString());
                       await s.createProof({
                         growthActionId: a.id,
@@ -243,6 +243,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
                         kpiAfter: after,
                         dataSource: isLive ? "SUPABASE LIVE" : "BROWSER DEMO",
                         actorName,
+                        actorRole: role,
                         evidenceLink: link.trim() || null,
                         status: "RECORDED",
                       });
@@ -275,7 +276,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
           <details className="rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
             <summary className="cursor-pointer text-[0.9rem] font-semibold text-ink-soft">이번에는 하지 않음 (보류·제외)</summary>
             <input className="field mt-2" placeholder="사유 (예: 이미 별도 대응 중)" value={dismissReason} onChange={(e) => setDismissReason(e.target.value)} />
-            <button className="btn-secondary mt-2" disabled={busy || !dismissReason.trim()} onClick={() => act("보류·제외했습니다", () => run((s) => s.updateAction(a.id, { status: "DISMISSED", dismissReason: dismissReason.trim() }, { from: a.status, to: "DISMISSED", note: dismissReason.trim(), actorName })))}>
+            <button className="btn-secondary mt-2" disabled={busy || !dismissReason.trim()} onClick={() => act("보류·제외했습니다", () => run((s) => s.updateAction(a.id, { status: "DISMISSED", dismissReason: dismissReason.trim() }, { from: a.status, to: "DISMISSED", note: dismissReason.trim(), actorName, actorRole: role })))}>
               <PauseCircle size={16} aria-hidden /> 보류·제외
             </button>
           </details>

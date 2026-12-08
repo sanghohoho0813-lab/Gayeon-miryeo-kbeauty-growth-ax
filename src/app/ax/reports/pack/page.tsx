@@ -6,11 +6,12 @@ import { ArrowLeft, Download, Printer } from "lucide-react";
 import { StatusBadge } from "@/components/ax/Cards";
 import { useData, useModel } from "@/components/providers/DataProvider";
 import { useSession } from "@/components/providers/SessionProvider";
-import { can } from "@/lib/permissions";
+import { can, ROLE_LABEL } from "@/lib/permissions";
+import { membersApi } from "@/lib/members";
 import { DATA_SOURCE_LABEL, isLive } from "@/lib/config";
 import { formatDateKR, formatDateTimeKR } from "@/lib/date";
 import { formatChange, formatKpiValue } from "@/lib/evidence";
-import { buildEvidencePack, packEventsFrom, packProofsCsv, packWeeksCsv, withPackEvents, type PackWeek } from "@/lib/evidence-pack";
+import { buildEvidencePack, packEventsFrom, packProofsCsv, packWeeksCsv, withPackEvents, type DelegationSpan, type PackMember, type PackWeek } from "@/lib/evidence-pack";
 import type { CustomerEvent } from "@/lib/types";
 import { downloadCSV } from "@/lib/export";
 import type { KpiKey, ProofStatus } from "@/lib/types";
@@ -22,6 +23,8 @@ const STATUS_LABEL: Record<ProofStatus, string> = { RESULT_CONFIRMED: "결과 �
 const STATUS_TONE: Record<ProofStatus, "success" | "info" | "neutral"> = { RESULT_CONFIRMED: "success", RECORDED: "info", REJECTED: "neutral" };
 const KPI_SHORT: Record<KpiKey, string> = { COST: "대응 리드타임 (시간)", REVENUE: "Finder→Passport (%)", SCALE: "완료 Action (건/주)" };
 const n = (v: number | null) => (v == null ? "—" : v.toLocaleString());
+const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
+const spanText = (x: DelegationSpan) => (x.known ? `${pct(x.share)} (완료 ${x.known}건)` : "완료 없음");
 
 export default function EvidencePackPage() {
   const m = useModel();
@@ -43,7 +46,20 @@ export default function EvidencePackPage() {
     return () => { alive = false; };
   }, [need, source, extra?.from, retry]);
   const snap = useMemo(() => (need && extra?.from === need ? withPackEvents(m.snapshot, extra.events, need) : m.snapshot), [m.snapshot, need, extra]);
-  const p = useMemo(() => buildEvidencePack(snap, m.today, isLive), [snap, m.today]);
+  // 처리 당시 역할이 없는 기록(migration 012 전)은 지금 구성원 목록으로 보충 (PASS 48, D-164) — 목록은 대표·관리자만 볼 수 있다
+  const listMembers = isLive && role !== "STAFF";
+  const [members, setMembers] = useState<PackMember[] | null>(null);
+  const [membersError, setMembersError] = useState("");
+  useEffect(() => {
+    if (!listMembers) return;
+    let alive = true;
+    membersApi.list()
+      .then((list) => { if (alive) setMembers(list.map((x) => ({ email: x.email, role: x.role }))); })
+      .catch((e: unknown) => { if (alive) setMembersError(e instanceof Error ? e.message : String(e)); });
+    return () => { alive = false; };
+  }, [listMembers]);
+  const p = useMemo(() => buildEvidencePack(snap, m.today, isLive, { members }), [snap, m.today, members]);
+  const d = p.delegation;
   const file = (kind: string) => `miryeo_evidence_pack_${kind}_${m.today}${isLive ? "" : "_DEMO"}.csv`;
   const pilotLine = p.pilotStart
     ? p.currentWeek != null && p.currentWeek < 0 ? `Pilot 시작 전 (시작 ${formatDateKR(p.pilotStart)})` : `Pilot ${formatDateKR(p.pilotStart)} ~ ${formatDateKR(p.endOn)} · 지금 ${p.currentWeek! > 12 ? "12주 완료" : `Week ${p.currentWeek}`}`
@@ -130,7 +146,7 @@ export default function EvidencePackPage() {
                 <table className="w-full whitespace-nowrap text-[0.82rem]" data-testid="pack-weeks">
                   <thead>
                     <tr className="border-b text-left text-ink-soft" style={{ borderColor: "var(--border)" }}>
-                      {["주차", "기간", "COST", "REVENUE", "SCALE", "Action 생성", "착수", "완료", "Proof 기록", "확정", "판매 행", "고객 행동", "Finder 세션"].map((h) => <th key={h} className="py-2 pr-3 font-semibold">{h}</th>)}
+                      {["주차", "기간", "COST", "REVENUE", "SCALE", "Action 생성", "착수", "완료", "대표 외 완료", "Proof 기록", "확정", "판매 행", "고객 행동", "Finder 세션"].map((h) => <th key={h} className="py-2 pr-3 font-semibold">{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -144,6 +160,7 @@ export default function EvidencePackPage() {
                         <td className="py-1.5 pr-3">{w.actionsCreated}</td>
                         <td className="py-1.5 pr-3">{w.actionsStarted}</td>
                         <td className="py-1.5 pr-3">{w.actionsDone}</td>
+                        <td className="py-1.5 pr-3" data-testid="week-others">{w.actionsDone ? <>{w.doneByOthers}{w.doneRoleUnknown > 0 && <span className="text-ink-soft"> (모름 {w.doneRoleUnknown})</span>}</> : "—"}</td>
                         <td className="py-1.5 pr-3">{w.proofsRecorded}</td>
                         <td className="py-1.5 pr-3">{w.proofsConfirmed}</td>
                         <td className="py-1.5 pr-3">{w.salesRows.toLocaleString()}</td>
@@ -154,7 +171,7 @@ export default function EvidencePackPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-[0.8rem] text-ink-soft">COST = 그 주에 승인·착수된 Action이 생성부터 착수까지 걸린 평균 시간 · REVENUE = 그 주 Finder 완료 세션 중 Passport에 저장한 비율 · SCALE = 그 주 완료 수(진행 중인 주는 지난 날 기준 주 환산). '—'는 측정할 기록이 없는 주입니다. 주별 REVENUE는 그 주 안에 Finder 완료와 Passport 저장이 모두 있는 세션만 셉니다 — 여러 주를 합친 §2 값은 주를 넘겨 저장한 세션도 들어가 더 높을 수 있습니다.</p>
+              <p className="mt-2 text-[0.8rem] text-ink-soft">COST = 그 주에 승인·착수된 Action이 생성부터 착수까지 걸린 평균 시간 · REVENUE = 그 주 Finder 완료 세션 중 Passport에 저장한 비율 · SCALE = 그 주 완료 수(진행 중인 주는 지난 날 기준 주 환산) · 대표 외 완료 = 관리자·직원이 완료한 수(역할을 모르면 '모름'으로 따로).  '—'는 측정할 기록이 없는 주입니다. 주별 REVENUE는 그 주 안에 Finder 완료와 Passport 저장이 모두 있는 세션만 셉니다 — 여러 주를 합친 §2 값은 주를 넘겨 저장한 세션도 들어가 더 높을 수 있습니다.</p>
             </Section>
 
             <Section n={4} title={`Proof 목록 (${p.proofs.length})`}>
@@ -184,18 +201,25 @@ export default function EvidencePackPage() {
                 <Fact label="표준화된 업무 흐름" text={`Action 상태 변경 ${p.operating.statusChanges.toLocaleString()}건 기록 · 완료 ${p.operating.actionsDone}건 중 Proof까지 이어진 것 ${p.operating.doneWithProof}건`} />
                 <Fact label="자사 고객 데이터" text={`고객 행동 ${p.customers.events.toLocaleString()}건 (실제 발생 ${p.customers.liveEvents.toLocaleString()}) · Finder 완료 ${p.customers.finderSessions}세션${p.customers.topConcerns.length ? ` · 많이 고른 고민 ${p.customers.topConcerns.map((c) => `${c.concern} ${c.count}`).join(", ")}` : ""}`} />
                 <Fact label="반복 방문" text={`2일 이상 다른 날에 행동이 있는 방문 ${p.customers.repeatSessions} / ${p.customers.sessions}세션 · Passport 저장 후 다시 온 방문 ${p.customers.returnedAfterPassport}세션`} />
+                <Fact label="대표 외 처리" text={d.othersKnown ? `완료 ${d.othersKnown}건 중 관리자·직원 ${d.done.ADMIN + d.done.STAFF}건 (${pct(d.othersShare)}) · 대표 ${d.done.OWNER} · 관리자 ${d.done.ADMIN} · 직원 ${d.done.STAFF}${d.done.unknown ? ` · 역할 확인 불가 ${d.done.unknown}` : ""}${d.trend ? ` · ${d.trend.early.label} ${spanText(d.trend.early)} → ${d.trend.recent.label} ${spanText(d.trend.recent)}` : ""}` : d.done.unknown ? `완료 ${d.done.unknown}건 — 처리한 사람의 역할을 확인할 수 없습니다` : "이 기간에 완료한 Action이 없습니다"} testId="pack-delegation" />
                 <Fact label="기술자산 기록" text={p.techAssets.length ? p.techAssets.map((t) => `${t.kind} ${t.status}${t.referenceNo ? ` (${t.referenceNo})` : ""}`).join(" · ") : "기록된 상태 없음 — 사실 확인 전에는 표시하지 않습니다"} />
               </ul>
               <h3 className="mt-4 text-[0.95rem] font-bold">처리 참여 — 사람별 기록</h3>
               {p.people.length === 0 ? <Empty>이 기간에 Action을 처리하거나 Proof를 기록한 사람이 없습니다.</Empty> : (
                 <div tabIndex={0} className="table-scroll mt-2" role="region" aria-label="사람별 처리 기록">
                   <table className="w-full text-[0.86rem]" data-testid="pack-people">
-                    <thead><tr className="border-b text-left text-ink-soft" style={{ borderColor: "var(--border)" }}><th className="py-2 pr-3 font-semibold">이름(기록된 그대로)</th><th className="py-2 pr-3 font-semibold">승인·착수</th><th className="py-2 pr-3 font-semibold">완료</th><th className="py-2 font-semibold">Proof 기록</th></tr></thead>
-                    <tbody>{p.people.map((x) => <tr key={x.name} className="tabular border-b" style={{ borderColor: "var(--border)" }}><td className="py-1.5 pr-3">{x.name}</td><td className="py-1.5 pr-3">{x.started}</td><td className="py-1.5 pr-3">{x.done}</td><td className="py-1.5">{x.proofs}</td></tr>)}</tbody>
+                    <thead><tr className="border-b text-left text-ink-soft" style={{ borderColor: "var(--border)" }}><th className="py-2 pr-3 font-semibold">이름(기록된 그대로)</th><th className="py-2 pr-3 font-semibold">역할</th><th className="py-2 pr-3 font-semibold">승인·착수</th><th className="py-2 pr-3 font-semibold">완료</th><th className="py-2 font-semibold">Proof 기록</th></tr></thead>
+                    <tbody>{p.people.map((x) => <tr key={x.name} className="tabular border-b" style={{ borderColor: "var(--border)" }}><td className="py-1.5 pr-3">{x.name}</td><td className="py-1.5 pr-3" data-role={x.role ?? "unknown"} data-role-source={x.roleSource ?? "unknown"}>{x.role ? `${ROLE_LABEL[x.role]}${x.roleSource === "members" ? " *" : ""}` : <span className="text-ink-soft">확인 불가</span>}</td><td className="py-1.5 pr-3">{x.started}</td><td className="py-1.5 pr-3">{x.done}</td><td className="py-1.5">{x.proofs}</td></tr>)}</tbody>
                   </table>
                 </div>
               )}
-              <p className="mt-2 text-[0.8rem] text-ink-soft">'대표 개인의존도 감소'는 이 표로 대표 외 처리 비율을 직접 확인합니다(역할은 이름으로 판단하지 않습니다).</p>
+              <p className="mt-2 text-[0.8rem] text-ink-soft" data-testid="pack-role-note">
+                역할은 이름으로 짐작하지 않습니다 — 처리 당시 기록 {d.sources.recorded}건{d.sources.members > 0 && ` · 지금 구성원 목록 기준(*) ${d.sources.members}건`}{d.sources.name > 0 && ` · Demo 역할 이름 ${d.sources.name}건`} · 확인 불가 {d.sources.unknown}건 (착수·완료·Proof 기록).
+                {d.sources.members > 0 && " 지금 구성원 목록 기준은 그동안 역할이 바뀌었으면 다를 수 있습니다."}
+                {isLive && role === "STAFF" && " 구성원 목록은 대표·관리자만 볼 수 있어, 처리 당시 역할이 없는 기록은 '확인 불가'로 셉니다."}
+                {membersError && ` 구성원 목록을 불러오지 못했습니다(${membersError}) — 처리 당시 역할이 없는 기록은 '확인 불가'로 셉니다.`}
+                {d.trend == null && p.pilotStart && " 처음 4주(Week 1~4)와 최근 4주 비교는 Week 8부터 보입니다."}
+              </p>
             </Section>
 
             <Section n={6} title="설명 순서 — 같은 증거, 두 가지 관점">
@@ -203,7 +227,7 @@ export default function EvidencePackPage() {
                 <Story title="정책·보증 (현장 문제 → 실증)" items={[
                   ["현장 문제", "판매·재고·채널·고객 기록이 흩어져 판단이 늦음 — 대표 확인·현장 사례 필요"],
                   ["도입", p.pilotStart ? `Pilot ${formatDateKR(p.pilotStart)} 시작 · AX OWNER ${m.snapshot.org.axOwnerName || "미지정"}` : "Pilot 시작일 미지정"],
-                  ["실사용", `Action ${p.operating.actionsCreated}건 감지 · 완료 ${p.operating.actionsDone}건 · 결과 확정 Proof ${p.proofCounts.confirmed}건 (§1·§4)`],
+                  ["실사용", `Action ${p.operating.actionsCreated}건 감지 · 완료 ${p.operating.actionsDone}건${d.othersKnown ? `(대표 외 ${pct(d.othersShare)})` : ""} · 결과 확정 Proof ${p.proofCounts.confirmed}건 (§1·§4·§5)`],
                   ["효과", p.kpis.some((k) => k.change) ? p.kpis.filter((k) => k.change).map((k) => `${k.key} ${formatChange(k.change!, k.unit)}`).join(" · ") + " (§2)" : "Baseline을 잠근 뒤 실측으로 비교 (§2)"],
                   ["확산 가능성", "회사 계획 — 대표 답변 준비"],
                 ]} />
@@ -256,8 +280,8 @@ function Empty({ children }: { children: React.ReactNode }) {
 function Row({ k, v, className = "" }: { k: string; v: string; className?: string }) {
   return <div className={`flex gap-2 ${className}`}><dt className="w-10 shrink-0 text-ink-soft">{k}</dt><dd className="min-w-0 break-any">{v || "-"}</dd></div>;
 }
-function Fact({ label, text }: { label: string; text: string }) {
-  return <li className="rounded-xl border px-3.5 py-2.5" style={{ borderColor: "var(--border)" }}><b>{label}</b><span className="ml-2 break-any text-ink-soft">{text}</span></li>;
+function Fact({ label, text, testId }: { label: string; text: string; testId?: string }) {
+  return <li className="rounded-xl border px-3.5 py-2.5" style={{ borderColor: "var(--border)" }} data-testid={testId}><b>{label}</b><span className="ml-2 break-any text-ink-soft">{text}</span></li>;
 }
 function Story({ title, items }: { title: string; items: [string, string][] }) {
   return (
