@@ -1,6 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { selectAll, type PageResult } from "./select-all";
 import type { DataSnapshot, DataSource } from "./source";
 import { uuidv4 } from "./source";
 import type {
@@ -82,6 +83,10 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
   // 월별 실적(최근 12개월)을 위해 약 13개월치 판매 행을 읽는다
   const salesSince = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
   const org = orgId;
+  // 행이 많아질 수 있는 표는 나눠서 모두 받는다 (PASS 43, D-158) — 한 번에 받으면 서버 한도(기본 1,000행) 뒤는 오류 없이 잘린다
+  const COUNT = { count: "exact" as const };
+  type Ranged = { range(from: number, to: number): PromiseLike<PageResult<Row>> };
+  const all = (make: () => Ranged, key: (r: Row) => string = (r) => String(r.id)) => selectAll<Row>((from, to) => make().range(from, to), key);
 
   return {
     mode: "live",
@@ -92,19 +97,19 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
         sb.from("inventory").select("*").eq("organization_id", org),
         sb.from("production_plans").select("*").eq("organization_id", org).order("created_at"),
         sb.from("channels").select("*").eq("organization_id", org).order("created_at"),
-        sb.from("sales_records").select("*").eq("organization_id", org).gte("sale_date", salesSince),
+        all(() => sb.from("sales_records").select("*", COUNT).eq("organization_id", org).gte("sale_date", salesSince).order("sale_date").order("id")),
         sb.from("b2b_accounts").select("*").eq("organization_id", org),
         sb.from("export_records").select("*").eq("organization_id", org),
         sb.from("customer_profiles").select("*").eq("organization_id", org),
-        sb.from("customer_events").select("*").eq("organization_id", org).gte("created_at", since).order("created_at"),
-        sb.from("growth_actions").select("*").eq("organization_id", org).order("created_at"),
-        sb.from("action_events").select("*").eq("organization_id", org).order("created_at"),
-        sb.from("proof_events").select("*").eq("organization_id", org).order("created_at"),
+        all(() => sb.from("customer_events").select("*", COUNT).eq("organization_id", org).gte("created_at", since).order("created_at").order("id")),
+        all(() => sb.from("growth_actions").select("*", COUNT).eq("organization_id", org).order("created_at").order("id")),
+        all(() => sb.from("action_events").select("*", COUNT).eq("organization_id", org).order("created_at").order("id")),
+        all(() => sb.from("proof_events").select("*", COUNT).eq("organization_id", org).order("created_at").order("id")),
         sb.from("tech_assets").select("*").eq("organization_id", org),
         sb.from("kpi_baselines").select("*").eq("organization_id", org).order("locked_at"),
-        sb.from("customer_accounts").select("*").eq("organization_id", org).order("created_at"),
-        sb.from("customer_purchases").select("*").eq("organization_id", org).order("purchased_on"),
-        sb.from("settlements").select("*").eq("organization_id", org).order("issued_on"),
+        all(() => sb.from("customer_accounts").select("*", COUNT).eq("organization_id", org).order("created_at").order("user_id"), (r) => String(r.user_id)),
+        all(() => sb.from("customer_purchases").select("*", COUNT).eq("organization_id", org).order("purchased_on").order("id")),
+        all(() => sb.from("settlements").select("*", COUNT).eq("organization_id", org).order("issued_on").order("id")),
         sb.from("monthly_targets").select("*").eq("organization_id", org).order("month"),
         // migration 011 전이면 오류 → 기록 없이(되돌리기 숨김) 계속
         sb.from("import_batches").select("*").eq("organization_id", org).order("created_at", { ascending: false }).limit(50),
@@ -116,6 +121,7 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
       const techRows = must<Row[]>(tech).map(toTech);
       const techAssets = TECH_KINDS.map((kind) => techRows.find((t) => t.kind === kind) ?? { id: `new-${kind}`, kind, status: "미확인" as const, updatedAt: new Date().toISOString() });
       return {
+        loadedSince: { sales: salesSince, customerEvents: since },
         org: { name: o.data.name, pilotStartedOn: o.data.pilot_started_on, axOwnerName: o.data.ax_owner_name ?? null, planning: (o.data.planning as OrgSettings["planning"]) ?? null },
         products: must<Row[]>(products).map(toProduct),
         inventory: must<Row[]>(inventory).map(toInventory),

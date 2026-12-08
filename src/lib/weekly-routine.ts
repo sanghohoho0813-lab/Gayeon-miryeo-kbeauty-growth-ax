@@ -1,7 +1,7 @@
 import type { DataSnapshot } from "./data/source";
 import { realScope } from "./start-guide";
 import { summarizeReceivables } from "./settlements";
-import { daysBetween, formatDateKR } from "./date";
+import { daysBetween, formatDateKR, todayISO } from "./date";
 import { formatPrice } from "./analytics";
 import { checkDataQuality } from "./data-quality";
 
@@ -25,14 +25,16 @@ export const ROUTINE_RULES = { salesDays: 7, inventoryDays: 7, reviewDays: 3, pr
 export function buildWeeklyRoutine(s: DataSnapshot, today: string, opts: { allowPractice: boolean } = { allowPractice: false }): RoutineItem[] {
   const R = ROUTINE_RULES;
   const r = realScope(s);
-  const lastSale = r.sales.reduce<string | null>((a, x) => (!a || x.saleDate > a ? x.saleDate : a), null);
+  // 오늘 이후 날짜로 잘못 들어간 판매는 '최근 판매일'로 세지 않는다 (PASS 43, D-155)
+  const lastSale = r.sales.reduce<string | null>((a, x) => (x.saleDate <= today && (!a || x.saleDate > a) ? x.saleDate : a), null);
+  const kst = (iso: string) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? iso.slice(0, 10) : todayISO(t); }; // 기록 시각 → 한국 날짜
   const saleGap = lastSale ? daysBetween(lastSale, today) : null;
   const staleInv = r.products.filter((p) => {
     const inv = r.inventory.find((i) => i.productId === p.id);
-    return !inv?.updatedAt || daysBetween(inv.updatedAt, today) > R.inventoryDays;
+    return !inv?.updatedAt || daysBetween(kst(inv.updatedAt), today) > R.inventoryDays;
   });
-  const waiting = s.actions.filter((a) => a.status === "NEW" && daysBetween(a.createdAt, today) > R.reviewDays);
-  const stuck = s.actions.filter((a) => a.status === "IN_PROGRESS" && daysBetween(a.updatedAt, today) > R.progressDays);
+  const waiting = s.actions.filter((a) => a.status === "NEW" && daysBetween(kst(a.createdAt), today) > R.reviewDays);
+  const stuck = s.actions.filter((a) => a.status === "IN_PROGRESS" && daysBetween(kst(a.updatedAt), today) > R.progressDays);
   const drafts = r.proofs.filter((p) => p.status === "RECORDED");
   const rec = summarizeReceivables(r.settlements, today);
   // R-22 (PASS 14): 실데이터를 올린 뒤 놓치기 쉬운 품질 오류 — 판매가 0원·원가 단위·미래 날짜 등 계산을 틀어지게 하는 것

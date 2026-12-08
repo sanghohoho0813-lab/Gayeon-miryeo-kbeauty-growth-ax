@@ -16,7 +16,7 @@ import { useModel } from "@/components/providers/DataProvider";
 import { useSession } from "@/components/providers/SessionProvider";
 import { can } from "@/lib/permissions";
 import { formatKRW, formatPct, formatPrice } from "@/lib/analytics";
-import { change, marginRate, monthLabel, monthlySummary, monthUpTo, samePeriodDay, vsPrevMonth, type Breakdown } from "@/lib/monthly";
+import { change, marginRate, monthLabel, monthlySummary, monthUpTo, samePeriodDay, vsPrevMonth, type Breakdown, noEntryThisMonth } from "@/lib/monthly";
 import { summarizeReceivables } from "@/lib/settlements";
 import { MonthlyTargetCard } from "@/components/ax/MonthlyTargetCard";
 import { targetProgress } from "@/lib/targets";
@@ -37,8 +37,10 @@ function Inner() {
   // 진행 중인 달은 지난달 '같은 기간(1~n일)'과 비교 (PASS 33, D-112) — 지난 달은 그대로 지난달 전체와
   const isCur = sel.month === current;
   const spDay = samePeriodDay(m.today, m.salesAsOf);
-  const cmp = prev ? (isCur ? monthUpTo(m.snapshot.sales, m.snapshot.products, m.snapshot.channels, prev.month, spDay) : prev) : null;
-  const cmpLabel = isCur ? `지난달 1~${spDay}일 대비` : "전월 대비";
+  // 이번 달 판매를 아직 넣지 않았으면 비교하지 않는다 — 매달 초 '−100%'가 뜨던 것 (PASS 43, D-155)
+  const noEntry = isCur && noEntryThisMonth(m.today, m.salesAsOf);
+  const cmp = prev && !noEntry ? (isCur ? monthUpTo(m.snapshot.sales, m.snapshot.products, m.snapshot.channels, prev.month, spDay) : prev) : null;
+  const cmpLabel = noEntry ? "이번 달 판매 입력 전" : isCur ? `지난달 1~${spDay}일 대비` : "전월 대비";
   const rs = summarizeReceivables(m.snapshot.settlements, m.today);
   const hasData = rows.some((r) => r.revenue > 0);
   const mr = marginRate(sel);
@@ -61,9 +63,9 @@ function Inner() {
         <>
 
           <div className="stagger grid grid-cols-2 gap-3 @md:gap-4 @4xl:grid-cols-4" data-testid="monthly-kpis">
-            <KpiCard label={`${monthLabel(sel.month)} 매출`} value={sel.revenue} format={formatKRW} trend={cmp ? change(sel.revenue, cmp.revenue) : null} trendLabel={cmpLabel} />
+            <KpiCard label={`${monthLabel(sel.month)} 매출`} value={sel.revenue} format={formatKRW} sub={noEntry ? "이번 달 판매가 아직 입력되지 않았습니다" : undefined} trend={cmp ? change(sel.revenue, cmp.revenue) : null} trendLabel={cmpLabel} />
             <KpiCard label="매출총이익" value={sel.grossProfit} format={formatKRW} sub={coverage == null ? "-" : `원가 입력 매출 ${Math.round(coverage * 100)}% 기준`} trend={cmp ? change(sel.grossProfit, cmp.grossProfit) : null} trendLabel={cmpLabel} />
-            <KpiCard label="매출총이익률" value={(mr ?? 0) * 100} format={(v) => (mr == null ? "원가 미입력" : `${v.toFixed(1)}%`)} sub="(매출 − 수량×원가) ÷ 매출" />
+            <KpiCard label="매출총이익률" value={(mr ?? 0) * 100} format={(v) => (mr == null ? "원가 미입력" : `${v.toFixed(1)}%`)} sub={coverage != null && coverage < 0.999 ? "(매출 − 수량×원가) ÷ 원가 입력 제품 매출" : "(매출 − 수량×원가) ÷ 매출"} />
             <KpiCard label="받을 돈 (현재)" value={rs.outstanding} format={formatKRW} sub={rs.overdueCount ? `연체 ${rs.overdueCount}건 ${formatKRW(rs.overdueAmount)}` : "연체 없음"} href="/ax/channels?tab=settlements" />
           </div>
 

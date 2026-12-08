@@ -29,6 +29,9 @@ export function monthlySummary(sales: SalesRecord[], products: Product[], channe
   const months = recentMonths(today, n);
   const rows = new Map(months.map((mo) => [mo, { month: mo, revenue: 0, units: 0, costedRevenue: 0, grossProfit: 0, ch: new Map<string, Breakdown>(), pr: new Map<string, Breakdown>() }]));
   for (const s of sales) {
+    // 기준일 뒤 날짜의 행(날짜를 잘못 넣은 판매 — 데이터 품질 '오늘 이후 날짜의 판매')은 세지 않는다.
+    // 예전에는 '이번 달 매출'에는 들어가고 '최근 4주 매출'에서는 빠져 두 숫자가 서로 달랐다 (PASS 43, D-155)
+    if (s.saleDate > today) continue;
     const r = rows.get(monthKey(s.saleDate));
     if (!r) continue;
     const p = productById.get(s.productId);
@@ -72,6 +75,8 @@ export function samePeriodDay(today: string, salesAsOf: string): number {
   const asOf = salesAsOf.slice(0, 7) === today.slice(0, 7) ? salesAsOf : today;
   return Number(asOf.slice(8, 10));
 }
+/** 이번 달 판매가 아직 입력되지 않음(마지막 판매일이 지난달 이전) — 지난달 같은 기간과 비교하면 매달 초 '−100%'로 보이므로 비교하지 않는다 (PASS 43, D-155) */
+export const noEntryThisMonth = (today: string, salesAsOf: string) => salesAsOf.slice(0, 7) < today.slice(0, 7);
 export function monthUpTo(sales: SalesRecord[], products: Product[], channels: Channel[], month: string, day: number): MonthRow {
   const cut = `${month}-${String(day).padStart(2, "0")}`;
   return monthlySummary(sales.filter((s) => s.saleDate.slice(0, 7) === month && s.saleDate <= cut), products, channels, cut, 1)[0];

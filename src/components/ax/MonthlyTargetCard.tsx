@@ -8,7 +8,7 @@ import { useData, useModel } from "@/components/providers/DataProvider";
 import { useSession } from "@/components/providers/SessionProvider";
 import { can } from "@/lib/permissions";
 import { formatKRW } from "@/lib/analytics";
-import { monthLabel } from "@/lib/monthly";
+import { monthLabel, samePeriodDay } from "@/lib/monthly";
 import { formatDateTimeKR } from "@/lib/date";
 import { parseTarget, targetProgress } from "@/lib/targets";
 
@@ -19,14 +19,14 @@ export function MonthlyTargetCard({ month, actual }: { month: string; actual: nu
   const { role } = useSession();
   const owner = can(role, "manage_org");
   const targets = m.snapshot.monthlyTargets ?? [];
-  const p = targetProgress(month, actual, targets, m.today);
+  const p = targetProgress(month, actual, targets, m.today, month === m.today.slice(0, 7) ? samePeriodDay(m.today, m.salesAsOf) : undefined); // 판매 기준일까지의 진도 (D-155)
   const saved = targets.find((x) => x.month === month);
   const [draft, setDraft] = useState<{ month: string; value: string } | null>(null);
   const value = draft?.month === month ? draft.value : saved ? String(saved.revenueTarget) : "";
   const parsed = parseTarget(value);
   const [busy, setBusy] = useState(false);
   const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
-  const tone = p.status === "달성" || p.status === "진도 앞섬" ? "success" : p.status === "목표 없음" ? "neutral" : "warning";
+  const tone = p.status === "달성" || p.status === "진도 앞섬" ? "success" : p.status === "목표 없음" || p.status === "시작 전" ? "neutral" : "warning";
 
   const save = async () => {
     if (parsed == null) return;

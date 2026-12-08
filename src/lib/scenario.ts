@@ -49,7 +49,7 @@ export function planView(product: Product, mm: ProductMetrics, plan: PlanBasis, 
     safetyDays: plan.safetyDays,
     daysToDeadline: pp?.daysToDeadline ?? null,
     orderDeadline: pp?.orderDeadline ?? null,
-    recommendedOrder: noInventory ? 0 : pp ? pp.recommendedOrder : sixWeekOrder(forecastDaily, availableStock, plan),
+    recommendedOrder: noInventory ? 0 : pp ? pp.recommendedOrder : sixWeekOrder(forecastDaily, availableStock, plan, product.moq),
     basis: pp ? "생산기간 반영" : "6주 예측",
     noInventory,
   };

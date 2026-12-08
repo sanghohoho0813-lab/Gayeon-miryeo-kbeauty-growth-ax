@@ -17,7 +17,7 @@ import { buildBriefing, type BriefTone } from "@/lib/briefing";
 import { buildStartGuide, guideProgress } from "@/lib/start-guide";
 import { CircleAlert, Rocket } from "lucide-react";
 import { buildWeeklyRoutine, routineProgress } from "@/lib/weekly-routine";
-import { change, marginRate, monthlySummary, monthUpTo, samePeriodDay } from "@/lib/monthly";
+import { change, marginRate, monthlySummary, monthUpTo, samePeriodDay, noEntryThisMonth } from "@/lib/monthly";
 import { targetProgress } from "@/lib/targets";
 import { receivableAging, summarizeReceivables } from "@/lib/settlements";
 import { AgingMiniBar } from "@/components/ax/AgingBar";
@@ -29,7 +29,7 @@ import { parseSnapshot, sinceLines, takeSnapshot, type SeenSnapshot, type SinceI
 import { useSession } from "@/components/providers/SessionProvider";
 import { can } from "@/lib/permissions";
 import { isLive } from "@/lib/config";
-import { actionWaitDays, formatKRW, formatPct, matrixZone, OPEN_STATUSES, productInsight, weeklyRevenue } from "@/lib/analytics";
+import { actionWaitDays, formatKRW, formatPct, matrixZone, OPEN_STATUSES, productInsight, weeklyRevenue, growthText } from "@/lib/analytics";
 import type { GrowthAction } from "@/lib/types";
 
 export default function DashboardPage() {
@@ -83,11 +83,11 @@ export default function DashboardPage() {
         <div className="px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft">최근 4주<span className="font-semibold @md:hidden"> · 증감은 이전 4주 대비</span></div>
         <div className="grid grid-cols-2 @3xl:grid-cols-4">
           {fin ? (
-            <KpiCard bare label="매출" value={kpis.revenue28} format={formatKRW} icon={<Banknote />} iconTone="#3B82F6" trend={kpis.revenueGrowth} trendLabel="이전 4주 대비" href="/ax/channels" spark={{ data: spark.revenue, label: sparkLabel("매출", spark.revenue) }} />
+            <KpiCard bare label="매출" value={kpis.revenue28} format={formatKRW} icon={<Banknote />} iconTone="#3B82F6" sub={kpis.revenueGrowth == null && kpis.revenue28 > 0 ? "이전 4주 비교는 판매 기록 8주부터" : undefined} trend={kpis.revenueGrowth} trendLabel="이전 4주 대비" href="/ax/channels" spark={{ data: spark.revenue, label: sparkLabel("매출", spark.revenue) }} />
           ) : (
             <KpiCard bare label="처리할 Action" value={openActions.length} format={(v) => `${Math.round(v)}건`} icon={<ListChecks />} iconTone="#5965D8" sub="오늘의 Mission 포함" href="/ax/growth" />
           )}
-          <KpiCard bare label="판매 중 SKU" value={kpis.totalSku} format={(v) => `${Math.round(v)}개`} icon={<Tags />} iconTone="#7C5CE7" sub={`성장 ${kpis.growingSku} · 부진 ${kpis.decliningSku}`} href="/ax/products" />
+          <KpiCard bare label="등록 SKU" value={kpis.totalSku} format={(v) => `${Math.round(v)}개`} icon={<Tags />} iconTone="#7C5CE7" sub={`성장 ${kpis.growingSku} · 부진 ${kpis.decliningSku}`} href="/ax/products" />
           <KpiCard bare label="재고 위험 SKU" value={kpis.stockRiskSku} format={(v) => `${Math.round(v)}개`} icon={<AlertTriangle />} iconTone="#D99016" sub={`과잉 ${kpis.overStockSku}개 별도`} href={kpis.stockRiskSku > 0 ? "/ax/products?tab=inventory&status=%EC%9C%84%ED%97%98" : "/ax/products?tab=inventory"} />
           {fin ? (
             <KpiCard bare label="B2B·수출" value={kpis.b2bExportRevenue28} format={formatKRW} icon={<Globe2 />} iconTone="#148C8C" trend={kpis.b2bExportGrowth} trendLabel="이전 4주 대비" href="/ax/channels?tab=b2b" spark={{ data: spark.be, label: sparkLabel("B2B·수출", spark.be) }} />
@@ -155,8 +155,11 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
   const current = tabs.some((t) => t.id === tab) ? tab : "growth";
   const products = m.snapshot.products;
   const { customer } = m;
-  const ranking = products.map((p) => ({ p, mm: m.metrics.get(p.id)! })).sort((a, b) => b.mm.growthRate - a.mm.growthRate).slice(0, 5);
-  const zones: Record<string, typeof ranking> = { "성장·부족": [], 안정: [], "느린 판매": [], 과잉재고: [] };
+  // 이전 4주 판매가 있는 상품만 성장률로 줄 세운다 (브리핑·보고 모드·상품 정렬과 같은 기준, PASS 43 D-154). 비교할 상품이 없으면 판매량 순
+  const withMetrics = products.map((p) => ({ p, mm: m.metrics.get(p.id)! }));
+  const comparable = withMetrics.filter((x) => x.mm.prev4wUnits > 0);
+  const ranking = (comparable.length ? comparable.sort((a, b) => b.mm.growthRate - a.mm.growthRate) : withMetrics.sort((a, b) => b.mm.recent4wUnits - a.mm.recent4wUnits)).slice(0, 5);
+  const zones: Record<string, typeof ranking> = { "재고 부족": [], 안정: [], "느린 판매": [], 과잉재고: [] };
   products.forEach((p) => { const mm = m.metrics.get(p.id)!; zones[matrixZone(mm)].push({ p, mm }); });
   const spotlight = ranking[0];
   const insight = productInsight(spotlight.mm);
@@ -184,7 +187,7 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
                       </span>
                       <span className="tabular inline-flex shrink-0 items-center gap-0.5 font-bold" style={{ color: mm.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>
                         <ArrowUpRight size={16} className={mm.growthRate < 0 ? "rotate-90" : ""} aria-hidden />
-                        {formatPct(mm.growthRate)}
+                        {growthText(mm)}
                       </span>
                     </Link>
                   </li>
@@ -203,11 +206,11 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
         {current === "stock" && (
           <>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[0.88rem] text-ink-soft">판매속도 × 재고일수 기준 분류 (RULE). 성장·부족 구간이 가장 시급합니다.</p>
+              <p className="text-[0.88rem] text-ink-soft">판매속도 × 재고일수 기준 분류 (RULE). 재고 부족 구간이 가장 시급합니다.</p>
               <SeeAllLink href="/ax/products?tab=inventory" label="재고 상세" />
             </div>
             <div className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-4 [&>*]:min-w-0">
-              {([["성장·부족", "danger", "판매 빠름 · 재고 부족"], ["안정", "success", "판매·재고 균형"], ["느린 판매", "warning", "판매 둔화"], ["과잉재고", "info", "소진 전략 필요"]] as const).map(([zone, tone, desc]) => (
+              {([["재고 부족", "danger", "3주분 이하 · 안전재고 아래"], ["안정", "success", "판매·재고 균형"], ["느린 판매", "warning", "판매 둔화 · 판매 없음"], ["과잉재고", "info", "소진 전략 필요"]] as const).map(([zone, tone, desc]) => (
                 <div key={zone} className="rounded-xl border p-3.5" style={{ borderColor: "var(--border)" }}>
                   <div className="flex items-center justify-between gap-2"><StatusBadge tone={tone}>{zone} {zones[zone].length}</StatusBadge><span className="text-[0.76rem] text-ink-soft">{desc}</span></div>
                   <ul className="mt-2.5 space-y-1.5">
@@ -270,7 +273,7 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
                 <span className="tabular font-bold">{customer.conversionRecent == null ? "-" : formatPct(customer.conversionRecent, false)}</span>
               </div>
               <p className="mt-2 text-[0.8rem] text-ink-soft">
-                {customer.liveCount > 0 ? `실제 발생 이벤트 ${customer.liveCount}건 포함` : "아직 실제 발생 이벤트 없음"}{m.snapshot.customerEvents.some((e) => e.origin === "seed") ? " · 나머지는 DEMO 기준값" : ""}
+                {customer.liveCountRecent > 0 ? `실제 발생 이벤트 ${customer.liveCountRecent}건 포함` : "최근 7일 실제 발생 이벤트 없음"}{m.snapshot.customerEvents.some((e) => e.origin === "seed") ? " · 나머지는 DEMO 기준값" : ""}
               </p>
             </div>
           </div>
@@ -284,19 +287,21 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
 function FinanceRow() {
   const m = useModel();
   const [prev, cur] = monthlySummary(m.snapshot.sales, m.snapshot.products, m.snapshot.channels, m.today, 2);
-  const tp = targetProgress(cur.month, cur.revenue, m.snapshot.monthlyTargets ?? [], m.today);
-  const mr = marginRate(cur);
-  const rs = summarizeReceivables(m.snapshot.settlements, m.today);
-  const day = Number(m.today.slice(8, 10));
   // 지난달 같은 기간(1~n일)과 비교 (PASS 33, D-112) — 지난달 전체와 비교하면 월초엔 늘 줄어든 것처럼 보임
   const spDay = samePeriodDay(m.today, m.salesAsOf);
+  // '며칠까지'·목표 진도도 같은 날(판매 기준일)로 — 예전에는 오늘 날짜라 "8일까지" 옆에 "지난달 1~7일 대비"가 나왔다 (PASS 43, D-155)
+  const tp = targetProgress(cur.month, cur.revenue, m.snapshot.monthlyTargets ?? [], m.today, spDay);
+  const mr = marginRate(cur);
+  const rs = summarizeReceivables(m.snapshot.settlements, m.today);
+  const day = spDay;
+  const noEntry = noEntryThisMonth(m.today, m.salesAsOf); // 이번 달 판매 입력 전 — 지난달과 비교하지 않는다
   const sp = monthUpTo(m.snapshot.sales, m.snapshot.products, m.snapshot.channels, prev.month, spDay);
   return (
     <div className="min-w-0 border-t pt-1 @5xl:border-t-0 @5xl:pl-1 @5xl:pt-0" style={{ borderColor: "var(--border)" }}>
-    <div className="px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft">이번 달 ({day}일까지)</div>
+    <div className="px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft" data-testid="finance-period">{noEntry ? "이번 달 (판매 입력 전)" : `이번 달 (${day}일까지)`}</div>
     <div className="grid grid-cols-2 @3xl:grid-cols-3 [&>*:last-child]:col-span-2 @3xl:[&>*:last-child]:col-span-1" data-testid="finance-row">
-      <KpiCard bare label="이번 달 매출" value={cur.revenue} format={formatKRW} icon={<CalendarRange />} iconTone="#2563EB" sub={tp.rate != null ? `목표 대비 ${Math.round(tp.rate * 100)}% · 월 경과 ${Math.round(tp.elapsed * 100)}%` : `비교 기준 ${formatKRW(sp.revenue)} · 목표 미입력`} trend={change(cur.revenue, sp.revenue)} trendLabel={`지난달 1~${spDay}일 대비`} href="/ax/monthly" />
-      <KpiCard bare label="매출총이익" value={cur.grossProfit} format={formatKRW} icon={<Banknote />} iconTone="#16A34A" sub={mr == null ? "원가 미입력" : <>이익률 {Math.round(mr * 100)}%<span className="hidden @md:inline"> · 원가 입력 제품 기준</span></>} trend={change(cur.grossProfit, sp.grossProfit)} trendLabel={`지난달 1~${spDay}일 대비`} href="/ax/monthly" />
+      <KpiCard bare label="이번 달 매출" value={cur.revenue} format={formatKRW} icon={<CalendarRange />} iconTone="#2563EB" sub={noEntry ? "이번 달 판매가 아직 입력되지 않았습니다" : tp.rate != null ? `목표 대비 ${Math.round(tp.rate * 100)}% · 월 경과 ${Math.round(tp.elapsed * 100)}%` : `비교 기준 ${formatKRW(sp.revenue)} · 목표 미입력`} trend={noEntry ? null : change(cur.revenue, sp.revenue)} trendLabel={noEntry ? "이번 달 판매 입력 전" : `지난달 1~${spDay}일 대비`} href="/ax/monthly" />
+      <KpiCard bare label="매출총이익" value={cur.grossProfit} format={formatKRW} icon={<Banknote />} iconTone="#16A34A" sub={mr == null ? "원가 미입력" : <>이익률 {Math.round(mr * 100)}%<span className="hidden @md:inline"> · 원가 입력 제품 기준</span></>} trend={noEntry ? null : change(cur.grossProfit, sp.grossProfit)} trendLabel={noEntry ? "이번 달 판매 입력 전" : `지난달 1~${spDay}일 대비`} href="/ax/monthly" />
       <KpiCard bare label="받을 돈 (미수금)" value={rs.outstanding} format={formatKRW} icon={<Wallet />} iconTone={rs.overdueCount ? "#DC2626" : "#0F766E"} sub={rs.overdueCount ? `연체 ${rs.overdueCount}건 · ${formatKRW(rs.overdueAmount)}` : `${rs.openCount}건 · 연체 없음`} href="/ax/channels?tab=settlements" foot={<AgingMiniBar rows={receivableAging(m.snapshot.settlements, m.today)} />} />
     </div>
     </div>

@@ -23,7 +23,7 @@ import { StocktakeDrawer } from "@/components/ax/Stocktake";
 import { useData, useModel } from "@/components/providers/DataProvider";
 import { useSession } from "@/components/providers/SessionProvider";
 import { can } from "@/lib/permissions";
-import { formatKRW, formatPct, formatPrice, productInsight, type ProductMetrics } from "@/lib/analytics";
+import { coverDaysText, formatKRW, formatPct, formatPrice, growthText, planBasisText, productInsight, saleStatusOf, sum, weeklyUnits, type ProductMetrics } from "@/lib/analytics";
 import { formatDateKR } from "@/lib/date";
 import { matchesQuery } from "@/lib/search";
 import { copyText } from "@/lib/clipboard";
@@ -129,7 +129,8 @@ function ProductsTab({ onSelect }: { onSelect: (p: Product) => void }) {
       </th>
     );
   };
-  const growth = (mm: ProductMetrics) => <b className="font-semibold" style={{ color: mm.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{formatPct(mm.growthRate)}</b>;
+  // 이전 4주 판매가 없으면 성장률 대신 '신규' — 숫자를 만들지 않는다 (D-154)
+  const growth = (mm: ProductMetrics) => <b className="font-semibold" style={{ color: mm.newSales || mm.prev4wUnits <= 0 ? "var(--text-secondary)" : mm.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{growthText(mm)}</b>;
   const demo = (p: Product) => p.isDemo && <span className="badge !px-1.5 !py-0 align-middle text-[0.68rem]" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO</span>;
   const filteredOut = q || category !== "전체";
   return (
@@ -175,7 +176,7 @@ function ProductsTab({ onSelect }: { onSelect: (p: Product) => void }) {
                     </span>
                     <span className="tabular mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.82rem]">
                       <span><span className="text-ink-soft">4주 판매 </span>{mm.recent4wUnits.toLocaleString()} {growth(mm)}</span>
-                      <StatusBadge tone={saleStatusTone(p.status)}>{p.status}</StatusBadge>
+                      <StatusBadge tone={saleStatusTone(saleStatusOf(mm))}>{saleStatusOf(mm)}</StatusBadge>
                       {!p.isPublished && <StatusBadge tone="neutral">비공개</StatusBadge>}
                     </span>
                   </span>
@@ -211,7 +212,7 @@ function ProductsTab({ onSelect }: { onSelect: (p: Product) => void }) {
                   {fin && <><td className="tabular py-3 pr-4 text-ink-soft">{p.cost != null ? formatPrice(p.cost) : "미입력"}</td><td className="tabular py-3 pr-4 font-semibold">{mm.marginRate != null ? `${Math.round(mm.marginRate * 100)}%` : "-"}</td></>}
                   <td className="tabular py-3 pr-4">{mm.currentStock.toLocaleString()}</td>
                   <td className="tabular py-3 pr-4">{mm.recent4wUnits.toLocaleString()} {growth(mm)}</td>
-                  <td className="py-3 pr-4"><StatusBadge tone={saleStatusTone(p.status)}>{p.status}</StatusBadge></td>
+                  <td className="py-3 pr-4"><StatusBadge tone={saleStatusTone(saleStatusOf(mm))}>{saleStatusOf(mm)}</StatusBadge></td>
                   <td className="py-3">{p.isPublished ? <StatusBadge tone="success">공개</StatusBadge> : <StatusBadge tone="neutral">비공개</StatusBadge>}</td>
                 </tr>
               );
@@ -250,7 +251,7 @@ function DaysGauge({ mm }: { mm: ProductMetrics }) {
 /* ?status= 로 걸러진 채 열기 (PASS 32, D-108) — 대시보드 '재고 위험 SKU'·브리핑에서 '위험'(품절위험+부족주의)으로 연결.
    '위험'은 칩에 없는 묶음이라 맨 앞에 지울 수 있는 칩으로 보여 줌 (정산 연령 칩과 같은 방식) */
 const RISK = "위험";
-const INV_STATUSES = ["전체", "품절위험", "부족주의", "안정", "과잉", "데이터 없음"];
+const INV_STATUSES = ["전체", "품절위험", "부족주의", "안정", "과잉", "판매 없음", "데이터 없음"];
 function InventoryTab({ onSelect, initialStatus }: { onSelect: (p: Product) => void; initialStatus?: string | null }) {
   const m = useModel();
   const { run } = useData();
@@ -400,7 +401,7 @@ function InventoryTab({ onSelect, initialStatus }: { onSelect: (p: Product) => v
                   <td className="tabular py-3 pr-4 font-semibold">{Number.isFinite(mm.daysOfStock) && inv ? `약 ${Math.round(mm.daysOfStock)}일` : "-"}{inv && <DaysGauge mm={mm} />}</td>
                   <td className="tabular py-3 pr-4 text-ink-soft">{inv?.incomingStock ? `${inv.incomingStock.toLocaleString()}개 (${formatDateKR(inv.incomingDate)})` : "-"}</td>
                   <td className="py-3 pr-4" data-deadline={p.sku}><DeadlineBadge mm={mm} /></td>
-                  <td className="tabular py-3 pr-4 font-semibold">{mm.recommendedOrder > 0 ? `${mm.recommendedOrder.toLocaleString()}개` : "불필요"}<div className="text-[0.72rem] font-normal text-ink-soft">{mm.planBasis}</div></td>
+                  <td className="tabular py-3 pr-4 font-semibold">{mm.recommendedOrder > 0 ? `${mm.recommendedOrder.toLocaleString()}개` : "불필요"}<div className="text-[0.72rem] font-normal text-ink-soft">{planBasisText(mm.planBasis, m.planning.coverDays)}</div></td>
                   <td className="py-3 pr-4"><StatusBadge tone={stockStatusTone(mm.stockStatus)}>{mm.stockStatus}</StatusBadge></td>
                   <td className="py-3">
                     {canEdit && (
@@ -417,7 +418,7 @@ function InventoryTab({ onSelect, initialStatus }: { onSelect: (p: Product) => v
         )}
         <Fold summary="계산 방식" className="mt-2" testId="inventory-formula"><p className="text-[0.8rem] text-ink-soft">
           생산기간 입력 상품: 추천 생산량 = 예측 일판매 × (생산기간 + 안전 {m.planning.safetyDays}일 + 입고 후 {m.planning.coverDays}일) − (현재 + 입고 예정), 최소 생산수량 이상·{m.planning.roundTo}개 단위 · 착수 마감 = 가용 재고가 생산기간 + 안전일수보다 먼저 바닥나기 전 날.
-          미입력 상품: 6주 예상 판매 − 현재 − 입고 예정. 예측 일판매 = 최근 4주 판매속도 × 추세 보정. (RULE, 사람 승인 필요)
+          미입력 상품: {coverDaysText(m.planning.coverDays)} 예상 판매 − 현재 − 입고 예정({m.planning.roundTo}개 단위 올림). 예측 일판매 = 최근 4주 판매속도 × 추세 보정. (RULE, 사람 승인 필요)
         </p></Fold>
       </DataCard>
       {canEdit && stocktake && <StocktakeDrawer open onClose={closeStocktake} />}
@@ -694,14 +695,17 @@ function ProductDrawer({ product, onClose }: { product: Product | null; onClose:
   const mm = m.metrics.get(product.id)!;
   const insight = productInsight(mm);
   const fin = can(role, "view_financials");
-  const byChannel = m.snapshot.channels.map((c) => ({ c, units: m.snapshot.sales.filter((s) => s.productId === product.id && s.channelId === c.id).reduce((a, s) => a + s.units, 0) })).filter((x) => x.units > 0).sort((a, b) => b.units - a.units);
+  // 판매 기록이 4주보다 짧으면 일 평균은 그 기간으로 나눈 값 — 왜 그런지 적어 둔다 (PASS 43, D-154)
+  const shortNote = mm.historyDays > 0 && mm.historyDays < 28 ? ` (판매 ${mm.historyDays}일째 · ${Math.max(7, mm.historyDays)}일 기준)` : "";
+  // 위 '판매 추세 (8주)'와 같은 8주·같은 기준일로 센다 — 예전에는 날짜 조건이 없어 전체 기간 합이 '최근 8주'로 나왔다 (PASS 43, D-155)
+  const byChannel = m.snapshot.channels.map((c) => ({ c, units: sum(weeklyUnits(m.snapshot.sales, (s) => s.productId === product.id && s.channelId === c.id, m.asOfFor)) })).filter((x) => x.units > 0).sort((a, b) => b.units - a.units);
   const interest = m.customer.productInterest.find((p) => p.productId === product.id);
   return (
     <Drawer open onClose={onClose} title={product.name}>
       <div className="flex items-start gap-5">
         <div className="h-32 w-24 shrink-0 rounded-2xl bg-surface-muted p-3"><ProductVisual category={product.category} variant={product.id.length} productId={product.id} className="h-full" /></div>
         <div className="space-y-1.5 text-[0.93rem]">
-          <div className="flex flex-wrap gap-1.5"><StatusBadge tone={saleStatusTone(product.status)}>{product.status}</StatusBadge>{product.isDemo && <StatusBadge tone="warning">DEMO</StatusBadge>}</div>
+          <div className="flex flex-wrap gap-1.5"><StatusBadge tone={saleStatusTone(saleStatusOf(mm))}>{saleStatusOf(mm)}</StatusBadge>{product.isDemo && <StatusBadge tone="warning">DEMO</StatusBadge>}</div>
           <div className="text-ink-soft">{product.sku} · {product.category}{product.line ? ` · ${product.line}` : ""}</div>
           <div className="tabular text-[1.2rem] font-bold">{formatPrice(product.price)}</div>
           {fin && <div className="text-ink-soft">원가 {product.cost != null ? formatPrice(product.cost) : "미입력"} · 마진 {mm.marginRate != null ? `${Math.round(mm.marginRate * 100)}%` : "-"}</div>}
@@ -709,9 +713,9 @@ function ProductDrawer({ product, onClose }: { product: Product | null; onClose:
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3">
         {[
-          ["최근 4주 판매", `${mm.recent4wUnits.toLocaleString()}개`, formatPct(mm.growthRate) + " vs 이전 4주"],
-          fin ? ["최근 4주 매출", formatKRW(mm.recent4wRevenue), `일 평균 ${mm.dailyVelocity.toFixed(1)}개`] : ["일 평균 판매", `${mm.dailyVelocity.toFixed(1)}개`, ""],
-          ["현재 재고", `${mm.currentStock.toLocaleString()}개`, `추천 ${mm.recommendedOrder.toLocaleString()}개 (${mm.planBasis})`],
+          ["최근 4주 판매", `${mm.recent4wUnits.toLocaleString()}개`, mm.newSales ? (mm.prev4wUnits > 0 ? `신규 — 판매 기록 ${mm.historyDays}일째 (8주부터 비교)` : "신규 — 이전 4주 판매 없음") : mm.prev4wUnits > 0 ? formatPct(mm.growthRate) + " vs 이전 4주" : "이전 4주 판매 없음"],
+          fin ? ["최근 4주 매출", formatKRW(mm.recent4wRevenue), `일 평균 ${mm.dailyVelocity.toFixed(1)}개${shortNote}`] : ["일 평균 판매", `${mm.dailyVelocity.toFixed(1)}개`, shortNote.trim()],
+          ["현재 재고", `${mm.currentStock.toLocaleString()}개`, `추천 ${mm.recommendedOrder.toLocaleString()}개 (${planBasisText(mm.planBasis, m.planning.coverDays)})`],
           ["OEM 생산기간", product.leadTimeDays ? `${product.leadTimeDays}일` : "미입력", product.moq ? `최소 생산 ${product.moq.toLocaleString()}개` : ""],
           ["생산 착수 마감", mm.orderDeadline ? (mm.daysToDeadline! <= 0 ? "마감 지남" : `D-${mm.daysToDeadline}`) : "-", mm.orderDeadline ? formatDateKR(mm.orderDeadline) : product.leadTimeDays ? "판매·재고 부족" : "생산기간 입력 필요"],
           ["고객 관심 (7일)", interest ? `${interest.recentScore}점` : "-", interest?.growth != null ? formatPct(interest.growth) : ""],
@@ -732,7 +736,7 @@ function ProductDrawer({ product, onClose }: { product: Product | null; onClose:
       <h3 className="mt-6 text-[1rem] font-bold">판매 추세 (8주)</h3>
       <div className="mt-2"><WeeklyTrend weekly={mm.weekly} height={180} /></div>
       <h3 className="mt-5 text-[1rem] font-bold">채널별 판매 (최근 8주)</h3>
-      <ul className="mt-2 space-y-2">
+      <ul className="mt-2 space-y-2" data-testid="drawer-by-channel" data-total={byChannel.reduce((a, x) => a + x.units, 0)}>
         {byChannel.length === 0 && <li className="text-[0.9rem] text-ink-soft">판매 데이터 없음</li>}
         {byChannel.map(({ c, units }) => <li key={c.id} className="flex justify-between rounded-xl bg-surface-muted px-4 py-2.5 text-[0.92rem]"><span>{c.name}</span><span className="tabular font-semibold">{units.toLocaleString()}개</span></li>)}
       </ul>

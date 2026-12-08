@@ -60,6 +60,9 @@ export interface DataSnapshot {
   importLogReady?: boolean;
   /** Demo 전용: 샘플 자료 연습 모드 (Demo 시드 없이 빈 상태에서 샘플 파일로 실제 업무 리허설) */
   practice?: boolean;
+  /** 불러온 자료의 시작일 (Live만) — 판매는 최근 약 13개월, 고객 행동은 최근 60일만 불러온다.
+      이보다 앞선 기간을 묻는 화면(사업화 자료 '작년', 고객 행동 '총 N건')은 이 범위를 밝힌다 (PASS 43, D-158) */
+  loadedSince?: { sales: string; customerEvents: string };
   loadedAt: string;
 }
 

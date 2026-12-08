@@ -10,7 +10,7 @@ import { useModel } from "@/components/providers/DataProvider";
 import { useSession } from "@/components/providers/SessionProvider";
 import { buildBriefing, type BriefTone } from "@/lib/briefing";
 import { buildNotifications, type NoticeTone } from "@/lib/notifications";
-import { change, marginRate, monthlySummary, monthUpTo, samePeriodDay } from "@/lib/monthly";
+import { change, marginRate, monthlySummary, monthUpTo, samePeriodDay, noEntryThisMonth } from "@/lib/monthly";
 import { targetProgress } from "@/lib/targets";
 import { AGING_LABEL, receivableAging, summarizeReceivables } from "@/lib/settlements";
 import { AGING_COLOR } from "@/components/ax/AgingBar";
@@ -316,7 +316,7 @@ function Numbers() {
     <div className="flex h-full flex-col gap-[0.9em]">
       <div className="grid grid-cols-2 gap-[0.6em] @3xl:grid-cols-4">
         <div data-revenue28={kpis.revenue28} className="contents"><Stat label="최근 4주 매출" value={formatKRW(kpis.revenue28)} sub={trendText(kpis.revenueGrowth)} /></div>
-        <Stat label="판매 수량 (4주)" value={`${units.toLocaleString()}개`} sub={`판매 중 SKU ${kpis.totalSku}개`} />
+        <Stat label="판매 수량 (4주)" value={`${units.toLocaleString()}개`} sub={`등록 SKU ${kpis.totalSku}개`} />
         <Stat label="재고 위험 SKU" value={`${kpis.stockRiskSku}개`} sub={`과잉 ${kpis.overStockSku}개 별도`} tone={kpis.stockRiskSku ? "var(--warning)" : undefined} />
         <Stat label="B2B·수출 (4주)" value={formatKRW(kpis.b2bExportRevenue28)} sub={trendText(kpis.b2bExportGrowth)} />
       </div>
@@ -341,20 +341,21 @@ function Month() {
   const m = useModel();
   const rows = monthlySummary(m.snapshot.sales, m.snapshot.products, m.snapshot.channels, m.today, 12);
   const cur = rows[rows.length - 1], prev = rows[rows.length - 2];
-  const tp = targetProgress(cur.month, cur.revenue, m.snapshot.monthlyTargets ?? [], m.today);
+  const spDay = samePeriodDay(m.today, m.salesAsOf);
+  const tp = targetProgress(cur.month, cur.revenue, m.snapshot.monthlyTargets ?? [], m.today, spDay); // 판매 기준일까지의 진도 (D-155)
   const mr = marginRate(cur);
   const rs = summarizeReceivables(m.snapshot.settlements, m.today);
   const aging = receivableAging(m.snapshot.settlements, m.today);
   const max = Math.max(1, ...rows.map((r) => r.revenue));
-  const day = Number(m.today.slice(8, 10));
-  const spDay = samePeriodDay(m.today, m.salesAsOf);
+  const day = spDay;
+  const noEntry = noEntryThisMonth(m.today, m.salesAsOf);
   const sp = monthUpTo(m.snapshot.sales, m.snapshot.products, m.snapshot.channels, prev.month, spDay); // 지난달 같은 기간 (PASS 33, D-112)
   const spChange = change(cur.revenue, sp.revenue);
   const narrow = useNarrow(); // 좁은 화면은 월 라벨 12개가 붙어 읽히지 않음 → 3개월마다(끝 = 이번 달) 하나씩 (PASS 32)
   return (
     <div className="flex h-full flex-col gap-[0.9em]">
       <div className="grid grid-cols-2 gap-[0.6em] @3xl:grid-cols-4">
-        <Stat label={`이번 달 매출 (${day}일까지)`} value={formatKRW(cur.revenue)} sub={<>지난달 1~{spDay}일 {formatKRW(sp.revenue)}{spChange != null && <b className="ml-1" style={{ color: spChange >= 0 ? "var(--success)" : "var(--danger)" }}>{formatPct(spChange)}</b>}</>} />
+        <Stat label={noEntry ? "이번 달 매출 (판매 입력 전)" : `이번 달 매출 (${day}일까지)`} value={formatKRW(cur.revenue)} sub={noEntry ? "이번 달 판매가 아직 입력되지 않았습니다" : <>지난달 1~{spDay}일 {formatKRW(sp.revenue)}{spChange != null && <b className="ml-1" style={{ color: spChange >= 0 ? "var(--success)" : "var(--danger)" }}>{formatPct(spChange)}</b>}</>} />
         <Stat label="목표 대비" value={tp.rate != null ? `${Math.round(tp.rate * 100)}%` : "목표 미입력"} sub={tp.rate != null ? `월 경과 ${Math.round(tp.elapsed * 100)}% · ${tp.status}` : "월별 실적에서 입력"} tone={tp.rate != null ? (tp.rate >= tp.elapsed ? "var(--success)" : "var(--warning)") : undefined} />
         <Stat label="매출총이익" value={formatKRW(cur.grossProfit)} sub={mr == null ? "원가 미입력" : `이익률 ${Math.round(mr * 100)}% (원가 입력 제품)`} />
         <Stat label="받을 돈 (미수금)" value={formatKRW(rs.outstanding)} sub={<>{rs.overdueCount ? `연체 ${rs.overdueCount}건 · ${formatKRW(rs.overdueAmount)}` : "연체 없음"}<AgingStrip rows={aging} total={rs.outstanding} /></>} tone={rs.overdueCount ? "var(--danger)" : undefined} />
@@ -450,7 +451,7 @@ function Channels() {
     <div className="text-[0.95em]">
       <p className="mb-[0.6em] text-[0.8em] text-ink-soft">최근 4주 합계 {formatKRW(total)} · 큰 순서</p>
       {rows.length === 0 ? <p className="text-ink-soft">채널 없음</p> : (
-        <RankBars label="채널별 최근 4주 매출" items={rows.map((r) => ({ id: r.channel.id, label: r.channel.name, value: r.recentRevenue, prev: r.prevRevenue, valueText: formatKRW(r.recentRevenue), change: r.prevRevenue > 0 ? r.growthRate : null }))} />
+        <RankBars label="채널별 최근 4주 매출" items={rows.map((r) => ({ id: r.channel.id, label: r.channel.name, value: r.recentRevenue, prev: r.prevRevenue, valueText: formatKRW(r.recentRevenue), change: r.comparable ? r.growthRate : null }))} />
       )}
     </div>
   );

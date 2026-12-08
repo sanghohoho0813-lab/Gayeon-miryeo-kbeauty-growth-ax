@@ -29,7 +29,8 @@ import { summarizeReceivables } from "./settlements";
    계산 가능한 것은 모두 코드로 계산한다. LLM 없이 동작 (AI METHOD MATRIX 참조).
    ========================================================================== */
 
-export type StockStatus = "안정" | "부족주의" | "품절위험" | "과잉" | "데이터 없음";
+/** "판매 없음": 재고는 있는데 최근 4주 판매 기록이 없음 — 소진일을 계산할 수 없어 과잉·안정으로 부르지 않는다 (PASS 43, D-154) */
+export type StockStatus = "안정" | "부족주의" | "품절위험" | "과잉" | "판매 없음" | "데이터 없음";
 
 export interface ProductMetrics {
   productId: string;
@@ -37,7 +38,13 @@ export interface ProductMetrics {
   currentStock: number;
   recent4wUnits: number;
   prev4wUnits: number;
+  /** (최근 4주 − 이전 4주) ÷ 이전 4주. 이전 4주 판매가 없으면 0 — 성장률을 지어내지 않는다 (newSales 참고) */
   growthRate: number;
+  /** 비교할 '이전 4주'가 없음 — 이전 4주 판매가 0이거나, 판매 기록이 8주(56일)보다 짧아 이전 4주가 다 차지 않음.
+      화면에는 성장률 대신 '신규' (PASS 43, D-154) */
+  newSales: boolean;
+  /** 판매 기록이 있는 기간(일) — 첫 판매일부터 판매 기준일까지. 0 = 판매 기록 없음 */
+  historyDays: number;
   dailyVelocity: number;
   daysOfStock: number;
   marginRate: number | null;
@@ -105,23 +112,35 @@ export function computeProductMetrics(product: Product, inventory: Inventory | u
   const weekly = weeklyUnits(sales, (s) => s.productId === product.id, asOf);
   const recent4wUnits = sum(weekly.slice(4));
   const prev4wUnits = sum(weekly.slice(0, 4));
-  const growthRate = prev4wUnits > 0 ? (recent4wUnits - prev4wUnits) / prev4wUnits : recent4wUnits > 0 ? 1 : 0;
-  const dailyVelocity = recent4wUnits / 28;
+  const historyDays = historySpan(sales, (s) => s.productId === product.id, asOf);
+  // 비교할 '이전 4주'가 온전할 때만 성장률을 낸다 (D-154).
+  //  - 이전 4주 판매가 0: 예전에는 +100%로 두어 성장 SKU·추천 생산량(+50%)·Action 문장에 그대로 쓰였다.
+  //  - 판매 기록이 8주보다 짧음(새 상품·실데이터를 막 넣은 첫 몇 주): 이전 4주가 일부만 차서 5주치 자료로 +300%가 나왔다.
+  const comparable = prev4wUnits > 0 && historyDays >= 56;
+  const newSales = recent4wUnits > 0 && !comparable;
+  const growthRate = comparable ? (recent4wUnits - prev4wUnits) / prev4wUnits : 0;
+  // 판매속도는 실제로 판 기간으로 나눈다 — 판매 7일째인 상품을 28일로 나누면 속도가 1/4로 나와 재고가 넉넉해 보였다. 하루 이틀 자료로 튀지 않게 최소 7일
+  const dailyVelocity = recent4wUnits / velocityDays(historyDays);
   const currentStock = inventory?.currentStock ?? 0;
   const daysOfStock = dailyVelocity > 0 ? currentStock / dailyVelocity : Infinity;
   const marginRate = product.cost != null && product.price > 0 ? (product.price - product.cost) / product.price : null;
   const recent4wRevenue = revenueBetween(sales, (s) => s.productId === product.id, 0, 28, asOf);
 
   let stockStatus: StockStatus = "안정";
+  const safety = inventory?.safetyStock ?? 0;
   if (!inventory) stockStatus = "데이터 없음";
+  // 재고 0 — 팔 것이 없어 판매가 0이 된 것일 수 있다. 예전에는 최근 판매가 0이면 '안정'이었다 (품절이 판매 둔화로 읽힘, D-154)
+  else if (currentStock <= 0 && (recent4wUnits > 0 || prev4wUnits > 0)) stockStatus = "품절위험";
+  else if (recent4wUnits <= 0) stockStatus = "판매 없음"; // 판매속도 0 → 소진일 무한대. 예전에는 재고가 많으면 '과잉 · 약 null일분'으로 나왔다
   else if (daysOfStock <= 10) stockStatus = "품절위험";
   else if (daysOfStock <= 21) stockStatus = "부족주의";
-  else if (daysOfStock > 120 && currentStock > (inventory.safetyStock ?? 0) * 3) stockStatus = "과잉";
+  else if (safety > 0 && currentStock < safety) stockStatus = "부족주의"; // 안전재고 아래 — 입력 안내("이 수량 아래면 주의")대로
+  else if (daysOfStock > 120 && currentStock > safety * 3) stockStatus = "과잉";
 
   const forecastDaily = dailyVelocity * (1 + Math.max(-0.3, Math.min(growthRate, 1)) * 0.5);
   const availableStock = currentStock + (inventory?.incomingStock ?? 0);
   const leadTimeDays = product.leadTimeDays ?? null;
-  let recommendedOrder = inventory ? sixWeekOrder(forecastDaily, availableStock, plan) : 0;
+  let recommendedOrder = inventory ? sixWeekOrder(forecastDaily, availableStock, plan, product.moq) : 0;
   let orderDeadline: string | null = null;
   let daysToDeadline: number | null = null;
   let planBasis: ProductMetrics["planBasis"] = "6주 예측";
@@ -131,12 +150,58 @@ export function computeProductMetrics(product: Product, inventory: Inventory | u
     planBasis = "생산기간 반영";
   }
 
-  return { productId: product.id, weekly, currentStock, recent4wUnits, prev4wUnits, growthRate, dailyVelocity, daysOfStock, marginRate, recent4wRevenue, stockStatus, recommendedOrder, forecastDaily, availableStock, leadTimeDays, orderDeadline, daysToDeadline, planBasis };
+  return { productId: product.id, weekly, currentStock, recent4wUnits, prev4wUnits, growthRate, newSales, historyDays, dailyVelocity, daysOfStock, marginRate, recent4wRevenue, stockStatus, recommendedOrder, forecastDaily, availableStock, leadTimeDays, orderDeadline, daysToDeadline, planBasis };
 }
 
-/** 생산기간 미입력 상품의 추천 수량 — 6주(입고 후 판매 일수) 예상 판매 − 가용 재고 */
-export function sixWeekOrder(forecastDaily: number, availableStock: number, plan: PlanBasis = PLANNING) {
-  return Math.max(0, Math.round((forecastDaily * plan.coverDays - availableStock) / plan.roundTo) * plan.roundTo);
+/** 생산기간 미입력 상품의 추천 수량 — 입고 후 판매 일수(기본 42일 = 6주) 예상 판매 − 가용 재고.
+    생산 단위로 '올림' — 설정 화면 안내·생산기간 반영 식(planProduction)과 같게. 예전에는 반올림이라 부족 24개·단위 50개가 '불필요'로 나왔다 (D-154) */
+export function sixWeekOrder(forecastDaily: number, availableStock: number, plan: PlanBasis = PLANNING, moq?: number | null) {
+  const need = forecastDaily * plan.coverDays - availableStock;
+  return need > EPS ? Math.max(moq ?? 0, ceilTo(need, plan.roundTo)) : 0; // 최소 생산수량보다 적게 추천하지 않는다 (생산기간 반영 식과 같게)
+}
+
+/** 소수 계산 오차 보정 — 9개/28일 × 28일이 27.999999999999996이 되어 D-0이 D−1로, 필요 50개가 100개로 올라가던 것 (D-154) */
+const EPS = 1e-9;
+const ceilTo = (value: number, unit: number) => Math.ceil(value / unit - EPS) * unit;
+
+/** 판매 기록이 있는 기간(일) — 조건에 맞는 판매 중 가장 오래된 날부터 기준일까지 (미래 날짜 행 제외). 없으면 0 */
+export function historySpan(sales: SalesRecord[], filter: (s: SalesRecord) => boolean, today: SalesAsOf): number {
+  const ref = asOfRef(today);
+  let first = -1;
+  for (const s of sales) {
+    if (!filter(s)) continue;
+    const ago = daysBetween(s.saleDate, ref(s.channelId));
+    if (ago > first) first = ago;
+  }
+  return first < 0 ? 0 : first + 1;
+}
+/** '최근 4주' 판매속도의 분모 — 판매 기록이 28일보다 짧으면 그 기간(최소 7일) */
+export const velocityDays = (historyDays: number) => (historyDays <= 0 || historyDays >= 28 ? 28 : Math.max(7, historyDays));
+
+/** 추천 수량 근거 글 — '6주 예측'은 입고 후 일수가 42일일 때만 맞는 말 (운영 기준값에서 바꿀 수 있다) */
+export function planBasisText(basis: ProductMetrics["planBasis"], coverDays: number): string {
+  if (basis !== "6주 예측") return basis;
+  return `${coverDaysText(coverDays)} 예측`;
+}
+export const coverDaysText = (days: number) => (days % 7 === 0 ? `${days / 7}주` : `${days}일`);
+
+/** 상품 '판매 상태' — 저장된 값이 아니라 지금 판매 기록으로 계산한다 (PASS 43, D-156).
+    예전에는 등록할 때 넣은 값('신규')을 그대로 보여, 실제 상품은 계속 '신규'였고 시연 상품은 '성장' 배지 옆에 −20%가 나올 수 있었다.
+    성장·부진 기준(±10%)은 대시보드 '성장 SKU'·'부진 SKU' 개수와 같다. */
+export type SaleStatusNow = "성장" | "안정" | "부진" | "신규" | "판매 없음";
+export function saleStatusOf(m: Pick<ProductMetrics, "growthRate" | "newSales" | "recent4wUnits">): SaleStatusNow {
+  if (m.newSales) return "신규";
+  if (m.recent4wUnits <= 0) return "판매 없음";
+  if (m.growthRate > 0.1) return "성장";
+  if (m.growthRate < -0.1) return "부진";
+  return "안정";
+}
+
+/** 성장률 글 — 이전 기간 값이 없으면 숫자를 만들지 않는다 */
+export function growthText(m: { growthRate: number; newSales: boolean; recent4wUnits: number; prev4wUnits: number }): string {
+  if (m.newSales) return "신규";
+  if (m.prev4wUnits <= 0 && m.recent4wUnits <= 0) return "-";
+  return formatPct(m.growthRate);
 }
 
 /** OEM 생산기간 반영 생산 판단 (계약 별지 제1호 ②) — 상품 지표와 '조건 바꿔 보기'(scenario.ts)가 같은 식을 쓴다.
@@ -145,20 +210,23 @@ export function sixWeekOrder(forecastDaily: number, availableStock: number, plan
 export function planProduction(forecastDaily: number, availableStock: number, leadTimeDays: number | null, moq: number | null | undefined, plan: PlanBasis, today: string) {
   if (!leadTimeDays || forecastDaily <= 0) return null;
   const coverDays = availableStock / forecastDaily;
-  const daysToDeadline = Math.floor(coverDays - leadTimeDays - plan.safetyDays);
+  const daysToDeadline = Math.floor(coverDays - leadTimeDays - plan.safetyDays + EPS);
   const need = forecastDaily * (leadTimeDays + plan.safetyDays + plan.coverDays) - availableStock;
   return {
     coverDays,
     daysToDeadline,
     orderDeadline: addDaysISO(today, daysToDeadline),
-    recommendedOrder: need > 0 ? Math.max(moq ?? 0, Math.ceil(need / plan.roundTo) * plan.roundTo) : 0,
+    recommendedOrder: need > EPS ? Math.max(moq ?? 0, ceilTo(need, plan.roundTo)) : 0,
   };
 }
 
-export type MatrixZone = "성장·부족" | "안정" | "느린 판매" | "과잉재고";
+/** "재고 부족": 재고 상태가 품절위험·부족주의인 상품 전부 — 대시보드 '재고 위험 SKU' 개수와 같다 (PASS 43, D-155).
+    예전 '성장·부족'은 판매가 빠른 상품만 넣어, 재고 위험 1개인데 이 칸은 0개일 수 있었다 */
+export type MatrixZone = "재고 부족" | "안정" | "느린 판매" | "과잉재고";
 export function matrixZone(m: ProductMetrics): MatrixZone {
-  const fast = m.growthRate > 0.1 || m.dailyVelocity >= 15;
-  if (fast && m.daysOfStock <= 21) return "성장·부족";
+  const fast = m.growthRate > 0.1 || m.newSales || m.dailyVelocity >= 15;
+  if (m.stockStatus === "품절위험" || m.stockStatus === "부족주의") return "재고 부족";
+  if (m.stockStatus === "판매 없음") return "느린 판매";
   if (!fast && m.stockStatus === "과잉") return "과잉재고";
   if (!fast && m.growthRate < -0.05) return "느린 판매";
   return "안정";
@@ -175,6 +243,8 @@ export interface ChannelStats {
   topProductIds: string[];
   /** 이 채널의 '최근 4주' 끝 날 (채널별 입력 주기 — D-086) */
   asOf: string;
+  /** 이전 4주와 비교할 수 있음 — 이전 4주 매출이 있고 판매 기록이 8주 이상. 아니면 growthRate는 0이고 화면에는 '신규'·'-' (PASS 43, D-154) */
+  comparable: boolean;
 }
 
 export function computeChannelStats(channels: Channel[], sales: SalesRecord[], today: SalesAsOf): ChannelStats[] {
@@ -193,11 +263,13 @@ export function computeChannelStats(channels: Channel[], sales: SalesRecord[], t
       recentUnits += s.units;
       byProduct.set(s.productId, (byProduct.get(s.productId) ?? 0) + s.revenue);
     }
+    const comparable = prevRevenue > 0 && historySpan(sales, f, asOf) >= 56;
     return {
       channel,
       recentRevenue,
       prevRevenue,
-      growthRate: prevRevenue > 0 ? (recentRevenue - prevRevenue) / prevRevenue : 0,
+      growthRate: comparable ? (recentRevenue - prevRevenue) / prevRevenue : 0,
+      comparable,
       recentUnits,
       profitIndex: Math.max(0, 0.68 - channel.avgDiscountRate),
       topProductIds: [...byProduct.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => id),
@@ -249,7 +321,10 @@ export interface CustomerInsight {
   concerns: { concern: SkinConcern; count: number }[];
   daily: { date: string; finder: number; passport: number; wishlist: number; outbound: number }[];
   liveEvents: CustomerEvent[];
+  /** 실제 발생(시연 기준값 아님) 고객 행동 — 불러온 전체 */
   liveCount: number;
+  /** 그중 최근 7일 (대시보드 '최근 7일' 칸에는 이 값) */
+  liveCountRecent: number;
   totalCount: number;
 }
 
@@ -357,6 +432,7 @@ export function computeCustomerInsight(events: CustomerEvent[], now: number = Da
     .map((p) => ({ ...p, recentScore: Math.round(p.recentScore * 10) / 10, prevScore: Math.round(p.prevScore * 10) / 10, growth: p.prevScore > 0 ? (p.recentScore - p.prevScore) / p.prevScore : null }))
     .sort((a, b) => b.recentScore - a.recentScore);
   const live = events.filter((e) => e.origin === "live");
+  const liveRecent = live.filter((e) => { const age = now - Date.parse(e.createdAt); return age >= 0 && age < 7 * day; });
   return {
     recent,
     prev,
@@ -369,6 +445,7 @@ export function computeCustomerInsight(events: CustomerEvent[], now: number = Da
     daily,
     liveEvents: live.slice(-30).reverse(),
     liveCount: live.length,
+    liveCountRecent: liveRecent.length,
     totalCount: events.length,
   };
 }
@@ -388,7 +465,9 @@ export interface DashboardKpis {
   lastSaleDate: string | null;
 }
 
-export function computeKpis(products: Product[], metrics: Map<string, ProductMetrics>, channelStats: ChannelStats[], sales: SalesRecord[]): DashboardKpis {
+/** channelStats: '최근 4주 매출' 합계에 넣을 채널 — 모든 채널(비활성 포함)을 넘긴다. 채널을 껐다고 이미 판 매출이 사라지지 않는다 (PASS 43, D-155).
+    today: 마지막 판매일은 오늘까지의 행만 (잘못 넣은 미래 날짜 한 줄이 '최근 판매일'을 미래로 만들지 않게) */
+export function computeKpis(products: Product[], metrics: Map<string, ProductMetrics>, channelStats: ChannelStats[], sales: SalesRecord[], today?: string): DashboardKpis {
   const revenue28 = sum(channelStats.map((c) => c.recentRevenue));
   const prev = sum(channelStats.map((c) => c.prevRevenue));
   const be = channelStats.filter((c) => c.channel.type === "B2B" || c.channel.type === "수출");
@@ -403,17 +482,19 @@ export function computeKpis(products: Product[], metrics: Map<string, ProductMet
     if (m.stockStatus === "품절위험" || m.stockStatus === "부족주의") risk++;
     if (m.stockStatus === "과잉") over++;
   }
-  const last = sales.reduce<string | null>((acc, s) => (!acc || s.saleDate > acc ? s.saleDate : acc), null);
+  // 전체 매출 성장률은 판매 기록이 8주 이상 쌓인 뒤에만 — 실데이터를 넣은 첫 5주째에 '+300%'가 나오지 않게 (D-154)
+  const enoughHistory = channelStats.some((c) => c.comparable);
+  const last = sales.reduce<string | null>((acc, s) => ((!today || s.saleDate <= today) && (!acc || s.saleDate > acc) ? s.saleDate : acc), null);
   return {
     revenue28,
-    revenueGrowth: prev > 0 ? (revenue28 - prev) / prev : null,
+    revenueGrowth: prev > 0 && enoughHistory ? (revenue28 - prev) / prev : null,
     totalSku: products.length,
     growingSku: growing,
     decliningSku: declining,
     stockRiskSku: risk,
     overStockSku: over,
     b2bExportRevenue28: beRecent,
-    b2bExportGrowth: bePrev > 0 ? (beRecent - bePrev) / bePrev : null,
+    b2bExportGrowth: bePrev > 0 && be.every((c) => c.comparable || c.recentRevenue + c.prevRevenue <= 0) ? (beRecent - bePrev) / bePrev : null,
     salesRowCount: sales.length,
     lastSaleDate: last,
   };
@@ -425,6 +506,10 @@ export function productInsight(m: ProductMetrics): { summary: string; evidence: 
   const days = Number.isFinite(m.daysOfStock) ? Math.round(m.daysOfStock) : null;
   let summary: string;
   if (m.stockStatus === "데이터 없음") summary = "재고 데이터가 아직 입력되지 않았습니다. 재고를 입력하면 소진일과 발주 추천이 계산됩니다.";
+  else if (m.stockStatus === "판매 없음") summary = m.prev4wUnits > 0
+    ? `최근 4주 판매 기록이 없습니다 (이전 4주 ${m.prev4wUnits.toLocaleString()}개). 판매가 멈춘 것인지, 입력이 빠진 것인지 확인하세요.`
+    : "최근 8주 판매 기록이 없습니다. 판매를 입력하면 소진일과 생산 추천이 계산됩니다.";
+  else if (m.newSales && m.stockStatus === "품절위험") summary = `최근 4주에 팔리기 시작했고, 현재 재고는 약 ${days}일분입니다. 추가 생산 확보 검토가 필요합니다.`;
   else if (m.stockStatus === "품절위험" && m.growthRate > 0.1) summary = `최근 4주 판매가 이전 4주보다 ${g}% 증가했고, 현재 재고는 약 ${days}일분입니다. 추가 생산 확보 검토가 필요합니다.`;
   else if (m.stockStatus === "과잉") summary = `판매속도 대비 재고가 약 ${days}일분으로 과잉입니다. 프로모션 또는 B2B·수출 소진 전략 검토가 필요합니다.`;
   else if (m.growthRate > 0.15) summary = `최근 4주 판매가 ${g}% 증가했습니다. 성장이 이어지면 생산 일정을 앞당길지 검토하세요.`;
@@ -433,7 +518,7 @@ export function productInsight(m: ProductMetrics): { summary: string; evidence: 
   return {
     summary,
     evidence: [
-      `최근 4주 판매 ${m.recent4wUnits.toLocaleString()}개 (이전 4주 ${m.prev4wUnits.toLocaleString()}개, ${g >= 0 ? "+" : ""}${g}%)`,
+      `최근 4주 판매 ${m.recent4wUnits.toLocaleString()}개 (이전 4주 ${m.prev4wUnits.toLocaleString()}개, ${m.prev4wUnits > 0 ? `${g >= 0 ? "+" : ""}${g}%` : m.newSales ? "신규" : "비교할 판매 없음"})`,
       days !== null ? `재고 소진 예상 약 ${days}일 (일 평균 ${m.dailyVelocity.toFixed(1)}개)` : "판매 데이터 없음 — 소진일 계산 불가",
       m.marginRate != null ? `마진율 약 ${Math.round(m.marginRate * 100)}%` : "원가 미입력 — 마진 계산 불가",
     ],
@@ -469,7 +554,7 @@ export function generateCandidates(input: {
     const snap: KpiSnapshot[] = [
       { label: "재고 소진 예상", value: daysText(m) },
       { label: "현재 재고", value: `${m.currentStock.toLocaleString()}개` },
-      { label: "4주 판매 성장률", value: `${g >= 0 ? "+" : ""}${g}%` },
+      { label: "4주 판매 성장률", value: m.newSales ? "신규 (이전 4주 판매 없음)" : m.prev4wUnits > 0 ? `${g >= 0 ? "+" : ""}${g}%` : "-" },
     ];
     const inProduction = production.some((x) => x.productId === p.id && (x.status === "생산중" || x.status === "입고예정"));
     const leadDue = m.daysToDeadline != null && !!m.orderDeadline && m.daysToDeadline <= 14 && !inProduction && m.recommendedOrder > 0;
@@ -494,8 +579,9 @@ export function generateCandidates(input: {
         snapshot: [{ label: "착수 마감", value: m.orderDeadline }, { label: "가용 재고", value: `${m.availableStock.toLocaleString()}개 (${cover}일분)` }, { label: "생산기간", value: `${lead}일` }],
       });
     }
-    if (!leadDue && m.stockStatus === "품절위험" && m.growthRate > 0.1) {
-      out.push({ ruleKey: `stock:${p.id}`, category: "재고", priority: "우선", title: `${p.name} 재고 확보`, judgement: `판매 증가로 재고가 약 ${daysText(m)}분만 남았습니다.`, evidence: [`최근 4주 판매 +${g}%`, `재고 소진 예상 ${daysText(m)}`, `추천 발주량 ${m.recommendedOrder.toLocaleString()}개 (${m.planBasis})`], impact: ["품절로 인한 판매기회 손실 방지"], recommendation: `추가 생산 약 ${m.recommendedOrder.toLocaleString()}개 발주를 검토하세요.`, decisionMethod: "RULE", linkedProductId: p.id, href: "/ax/products?tab=inventory", proofType: "INVENTORY_RISK_RESPONSE", snapshot: snap });
+    if (!leadDue && m.stockStatus === "품절위험" && (m.growthRate > 0.1 || m.newSales)) {
+      // 새로 팔리기 시작한 상품은 성장률이 없어도 재고가 바닥나면 알린다 (D-154)
+      out.push({ ruleKey: `stock:${p.id}`, category: "재고", priority: "우선", title: `${p.name} 재고 확보`, judgement: m.newSales ? `새로 팔리기 시작한 상품의 재고가 약 ${daysText(m)}분만 남았습니다.` : `판매 증가로 재고가 약 ${daysText(m)}분만 남았습니다.`, evidence: [m.newSales ? `최근 4주 판매 ${m.recent4wUnits.toLocaleString()}개 (이전 4주 판매 없음)` : `최근 4주 판매 +${g}%`, `재고 소진 예상 ${daysText(m)}`, m.recommendedOrder > 0 ? `추천 발주량 ${m.recommendedOrder.toLocaleString()}개 (${planBasisText(m.planBasis, plan.coverDays)})` : `입고 예정 포함 가용 재고 ${m.availableStock.toLocaleString()}개 — 추가 발주 없이 입고 일정 확인`], impact: ["품절로 인한 판매기회 손실 방지"], recommendation: m.recommendedOrder > 0 ? `추가 생산 약 ${m.recommendedOrder.toLocaleString()}개 발주를 검토하세요.` : `입고 예정 물량이 재고가 떨어지기 전에 들어오는지 확인하세요. 추가 발주는 지금 필요하지 않습니다.`, decisionMethod: "RULE", linkedProductId: p.id, href: "/ax/products?tab=inventory", proofType: "INVENTORY_RISK_RESPONSE", snapshot: snap });
     } else if (!leadDue && m.growthRate > 0.25 && m.stockStatus !== "과잉") {
       out.push({ ruleKey: `prod:${p.id}`, category: "생산", priority: "높음", title: `${p.name} 생산량 확대 검토`, judgement: `최근 4주 판매가 ${g}% 증가했습니다.`, evidence: [`최근 4주 판매 +${g}%`, `재고 소진 예상 ${daysText(m)}`, `일 평균 ${m.dailyVelocity.toFixed(1)}개`], impact: ["품절 위험 사전 차단"], recommendation: "다음 생산수량 상향(예: 15~20%)을 OEM 일정과 함께 검토하세요.", decisionMethod: "STATISTICAL", linkedProductId: p.id, href: "/ax/products?tab=production", proofType: "PRODUCTION_ADJUSTMENT", snapshot: snap });
     } else if (!leadDue && m.stockStatus === "과잉") {

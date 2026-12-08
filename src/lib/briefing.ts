@@ -1,5 +1,5 @@
 import type { AxModel } from "./model";
-import { formatKRW, INTEREST_GROWTH_MIN, INTEREST_THRESHOLD, OPEN_STATUSES } from "./analytics";
+import { formatKRW, INTEREST_GROWTH_MIN, INTEREST_THRESHOLD, OPEN_STATUSES, actionWaitDays, ACTION_WAIT_ALERT_DAYS } from "./analytics";
 import { summarizeReceivables } from "./settlements";
 import { repurchaseDue, repurchaseSchedule } from "./repurchase";
 import { monthlySummary, marginRate } from "./monthly";
@@ -61,8 +61,9 @@ export function buildBriefing(m: AxModel, opts: { financial: boolean }): Briefin
 
   // 실행
   const open = m.actions.filter((a) => OPEN_STATUSES.includes(a.status));
-  const waiting = open.filter((a) => a.status !== "IN_PROGRESS" && daysBetween(a.createdAt.slice(0, 10), m.today) >= 3);
-  if (open.length) lines.push({ tone: waiting.length ? "warn" : "info", topic: "실행", text: `열린 Action ${open.length}건 (우선 ${open.filter((a) => a.priority === "우선").length}건)${waiting.length ? `, 3일 넘게 승인·착수 대기 ${waiting.length}건` : ""}.`, href: "/ax/growth" });
+  // 목록의 'n일째 대기' 표시와 같은 기준 (한국 날짜, 새 추천·검토 완료, 3일 이상 — PASS 43 D-155)
+  const waiting = open.filter((a) => (actionWaitDays(a, m.today) ?? 0) >= ACTION_WAIT_ALERT_DAYS);
+  if (open.length) lines.push({ tone: waiting.length ? "warn" : "info", topic: "실행", text: `열린 Action ${open.length}건 (우선 ${open.filter((a) => a.priority === "우선").length}건)${waiting.length ? `, ${ACTION_WAIT_ALERT_DAYS}일 이상 승인·착수 대기 ${waiting.length}건` : ""}.`, href: "/ax/growth" });
 
   // 실증 공백
   const missingBaseline = (["COST", "REVENUE", "SCALE"] as const).filter((k) => !activeBaseline(s.baselines, k));

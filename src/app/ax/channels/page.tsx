@@ -61,22 +61,26 @@ function Analysis() {
   const narrow = useNarrow();
   const rows = m.channelStats;
   if (rows.length === 0) return <EmptyState title="채널이 없습니다" action={<Link href="/ax/data?tab=channels" className="btn-primary">채널 등록</Link>} />;
-  const withPrev = rows.filter((r) => r.prevRevenue > 0);
+  const withPrev = rows.filter((r) => r.comparable);
   const best = [...withPrev].sort((a, b) => b.growthRate - a.growthRate)[0];
+  // 모든 채널이 줄었으면 '가장 크게 늘었습니다'라고 쓰지 않는다 (PASS 43, D-155)
+  const bestText = !best ? "" : best.growthRate > 0 ? `${best.channel.name}의 최근 4주 매출이 ${formatPct(best.growthRate)}로 가장 크게 늘었습니다.` : best.growthRate < 0 ? `비교할 수 있는 채널이 모두 이전 4주보다 줄었습니다. 가장 적게 줄어든 곳은 ${best.channel.name}(${formatPct(best.growthRate)})입니다.` : `${best.channel.name}의 최근 4주 매출은 이전 4주와 같습니다.`;
   const lowProfit = [...rows].sort((a, b) => a.profitIndex - b.profitIndex)[0];
   const total = rows.reduce((a, r) => a + r.recentRevenue, 0);
+  // 대시보드 '최근 4주 매출'은 사용 안 하는 채널의 매출도 포함한다 — 여기 합계와 다르면 그 차이를 밝힌다 (PASS 43, D-155)
+  const offRevenue = m.kpis.revenue28 - total;
   const byRevenue = [...rows].sort((a, b) => b.recentRevenue - a.recentRevenue);
   return (
     <div className="space-y-6">
       {/* 축 라벨이 겹치던 가로 막대 차트 → 이름·값을 글자로 쓰는 순위 막대 (PASS 14) */}
-      <DataCard title="채널 비교 — 최근 4주 매출" subtitle={`합계 ${formatKRW(total)} · 큰 순서${rows.some((r) => r.asOf !== m.salesAsOf) ? " · 몰아서 입력하는 채널은 각자 입력 기준일까지" : ""}`}>
-        <RankBars label="채널별 최근 4주 매출" items={rows.map((r) => ({ id: r.channel.id, label: r.channel.name, value: r.recentRevenue, prev: r.prevRevenue, valueText: formatKRW(r.recentRevenue), change: r.prevRevenue > 0 ? r.growthRate : null }))} />
+      <DataCard title="채널 비교 — 최근 4주 매출" subtitle={<span data-testid="channel-total">{`합계 ${formatKRW(total)} · 큰 순서${rows.some((r) => r.asOf !== m.salesAsOf) ? " · 몰아서 입력하는 채널은 각자 입력 기준일까지" : ""}${offRevenue > 0 ? ` · 사용 안 하는 채널 ${formatKRW(offRevenue)} 별도 (대시보드 매출에는 포함)` : ""}`}</span>}>
+        <RankBars label="채널별 최근 4주 매출" items={rows.map((r) => ({ id: r.channel.id, label: r.channel.name, value: r.recentRevenue, prev: r.prevRevenue, valueText: formatKRW(r.recentRevenue), change: r.comparable ? r.growthRate : null }))} />
       </DataCard>
       {best && (
         <InsightCard
           title="AI Channel Insight"
           method="STATISTICAL"
-          summary={`${best.channel.name}의 최근 4주 매출이 ${formatPct(best.growthRate)}로 가장 크게 늘었습니다. ${lowProfit.channel.name}은 평균 할인율 ${Math.round(lowProfit.channel.avgDiscountRate * 100)}%로 수익성 지수가 가장 낮아, 물량 배분 시 마진을 함께 검토하는 것이 좋습니다.`}
+          summary={`${bestText} ${lowProfit.channel.name}은 평균 할인율 ${Math.round(lowProfit.channel.avgDiscountRate * 100)}%로 수익성 지수가 가장 낮아, 물량 배분 시 마진을 함께 검토하는 것이 좋습니다.`}
           evidence={[`${best.channel.name} 최근 4주 ${formatKRW(best.recentRevenue)} (이전 ${formatKRW(best.prevRevenue)})`, `${lowProfit.channel.name} 수익성 지수 ${Math.round(lowProfit.profitIndex * 100)} (할인율 반영 RULE)`]}
         />
       )}
@@ -88,7 +92,7 @@ function Analysis() {
                 <div className="flex items-start justify-between gap-2"><span className="font-semibold leading-snug">{r.channel.name}</span><StatusBadge tone="neutral">{r.channel.type}</StatusBadge></div>
                 <dl className="tabular mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-[0.88rem]">
                   <div><dt className="text-[0.76rem] text-ink-soft">최근 4주 매출</dt><dd className="font-semibold">{formatKRW(r.recentRevenue)} <span className="text-[0.78rem] font-normal text-ink-soft">({total > 0 ? Math.round((r.recentRevenue / total) * 100) : 0}%)</span></dd></div>
-                  <div><dt className="text-[0.76rem] text-ink-soft">이전 4주 대비</dt><dd className="font-semibold" style={{ color: r.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{r.prevRevenue > 0 ? formatPct(r.growthRate) : "-"}</dd></div>
+                  <div><dt className="text-[0.76rem] text-ink-soft">이전 4주 대비</dt><dd className="font-semibold" style={{ color: !r.comparable ? "var(--text-secondary)" : r.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{r.comparable ? formatPct(r.growthRate) : r.recentRevenue > 0 ? "신규" : "-"}</dd></div>
                   <div><dt className="text-[0.76rem] text-ink-soft">판매 수량</dt><dd>{r.recentUnits.toLocaleString()}개</dd></div>
                   <div><dt className="text-[0.76rem] text-ink-soft">평균 할인율</dt><dd>{Math.round(r.channel.avgDiscountRate * 100)}%</dd></div>
                   <div className="col-span-2"><dt className="text-[0.76rem] text-ink-soft">판매 입력</dt><dd><InputBasis id={r.channel.id} /></dd></div>
@@ -111,7 +115,7 @@ function Analysis() {
                   <td className="py-3 pr-4 font-semibold">{r.channel.name}</td>
                   <td className="py-3 pr-4"><StatusBadge tone="neutral">{r.channel.type}</StatusBadge></td>
                   <td className="tabular py-3 pr-4 font-semibold">{formatKRW(r.recentRevenue)}</td>
-                  <td className="tabular py-3 pr-4 font-semibold" style={{ color: r.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{r.prevRevenue > 0 ? formatPct(r.growthRate) : "-"}</td>
+                  <td className="tabular py-3 pr-4 font-semibold" style={{ color: !r.comparable ? "var(--text-secondary)" : r.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{r.comparable ? formatPct(r.growthRate) : r.recentRevenue > 0 ? "신규" : "-"}</td>
                   <td className="tabular py-3 pr-4">{r.recentUnits.toLocaleString()}개</td>
                   <td className="tabular py-3 pr-4">{Math.round(r.channel.avgDiscountRate * 100)}%</td>
                   <td className="py-3 pr-4 text-[0.86rem]"><InputBasis id={r.channel.id} /></td>

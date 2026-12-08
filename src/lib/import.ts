@@ -43,13 +43,24 @@ export function autoMap(headers: string[], fields: FieldDef<string>[] = SALES_FI
 export function normalizeDate(raw: string): string | null {
   const v = raw.trim();
   if (!v) return null;
-  let m = v.match(/^(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);
-  if (!m) m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
+  // 날짜 뒤에는 '일'·요일·시각만 올 수 있다 (PASS 43, D-157). 예전에는 끝을 보지 않아 "2026-11-031"이 11월 3일로,
+  // "2026-11-03~2026-11-09"(기간)가 11월 3일 하루로 들어갔다. 연도도 2000~2100만 받는다("1026-11-03" 같은 오타).
+  let m = v.match(/^(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})(?!\d)\s*일?\.?\s*(?:\([^)]{1,4}\)|[월화수목금토일]요일)?(.*)$/);
+  let rest = m ? m[4].trim() : "";
+  if (!m) { m = v.match(/^(\d{4})(\d{2})(\d{2})$/); rest = ""; }
   if (m) {
     const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    if (y < 2000 || y > 2100) return null;
     const dt = new Date(Date.UTC(y, mo - 1, d));
     if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
-    return dt.toISOString().slice(0, 10);
+    const day = dt.toISOString().slice(0, 10);
+    if (!rest) return day;
+    // 시각이 붙은 값: 시간대(Z·+09:00)가 있으면 한국 날짜로 바꾼다 — "2026-11-03T15:30:00Z"는 한국 11월 4일
+    const time = rest.match(/^(?:T|\s)?\s*(?:오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(?:AM|PM)?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
+    if (!time) return null;
+    if (!time[4]) return day;
+    const at = Date.parse(`${day}T${time[1].padStart(2, "0")}:${time[2]}:${time[3] ?? "00"}${time[4] === "Z" ? "Z" : time[4].replace(/^([+-]\d{2}):?(\d{2})$/, "$1:$2")}`);
+    return Number.isNaN(at) ? null : new Date(at + 9 * 3_600_000).toISOString().slice(0, 10);
   }
   // 엑셀 날짜 일련번호 (CSV로 저장 시 숫자로 남는 경우)
   if (/^\d{5}(\.\d+)?$/.test(v)) {
@@ -59,11 +70,20 @@ export function normalizeDate(raw: string): string | null {
   return null;
 }
 
-/** "1,234원", " 1 234 " → 1234. 실패 시 NaN */
+/** "1,234원", " 1 234 ", "₩1,234.50" → 숫자. 실패 시 NaN.
+    십진수만 받는다 (PASS 43, D-157) — 예전에는 쉼표를 모두 지운 뒤 Number()에 맡겨 "1,5"가 15, "0x10"이 16, "1e3"이 1000으로 들어갔다.
+    쉼표는 세 자리마다 있을 때만 천 단위로 본다. */
 export function normalizeNumber(raw: string): number {
-  const v = raw.replace(/[,\s원₩]/g, "");
+  const v = raw.replace(/[\s원₩]/g, "");
   if (v === "") return NaN;
-  return Number(v);
+  if (!/^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(v)) return NaN;
+  return Number(v.replace(/,/g, ""));
+}
+
+/** 일수·단계처럼 '정수 하나'여야 하는 칸 — "30", "30일", "30 일"만. "30.0"·"4주"·"-45"는 NaN (예전에는 숫자 아닌 글자를 지워 300·4·45로 읽었다) */
+export function normalizeDays(raw: string): number {
+  const m = raw.trim().match(/^(\d{1,4})\s*(?:일|days?|단계|step)?$/i);
+  return m ? Number(m[1]) : NaN;
 }
 
 export interface SalesImportRow extends RowResult<Omit<SalesRecord, "id">> {
@@ -249,11 +269,11 @@ export function validateProductRows(input: { body: string[][]; map: Record<Produ
     const texRaw = cell(raw, "texture");
     if (texRaw) { const t = normalizeTexture(texRaw); if (t) set("texture", t, "사용감"); else errors.push(`사용감 인식 불가: ${texRaw}`); }
     const stepRaw = cell(raw, "routineStep");
-    if (stepRaw) { const v = Number(stepRaw.replace(/[^0-9]/g, "")); if (v >= 1 && v <= 4) set("routineStep", v, "루틴 단계"); else errors.push(`루틴 단계 1~4: ${stepRaw}`); }
+    if (stepRaw) { const v = normalizeDays(stepRaw.replace(/^step\s*/i, "")); if (v >= 1 && v <= 4) set("routineStep", v, "루틴 단계"); else errors.push(`루틴 단계 1~4: ${stepRaw}`); }
     const useRaw = cell(raw, "usageDays");
-    if (useRaw) { const v = Number(useRaw.replace(/[^0-9]/g, "")); if (v >= 1 && v <= 365) set("usageDays", v, "사용기간"); else errors.push(`사용기간 1~365일: ${useRaw}`); }
+    if (useRaw) { const v = normalizeDays(useRaw); if (v >= 1 && v <= 365) set("usageDays", v, "사용기간"); else errors.push(`사용기간은 일수(1~365)로: ${useRaw}`); }
     const leadRaw = cell(raw, "leadTimeDays");
-    if (leadRaw) { const v = Number(leadRaw.replace(/[^0-9]/g, "")); if (v >= 1 && v <= 365) set("leadTimeDays", v, "생산기간"); else errors.push(`생산기간 1~365일: ${leadRaw}`); }
+    if (leadRaw) { const v = normalizeDays(leadRaw); if (v >= 1 && v <= 365) set("leadTimeDays", v, "생산기간"); else errors.push(`생산기간은 일수(1~365)로: ${leadRaw}`); }
     const moqRaw = cell(raw, "moq");
     if (moqRaw) { const v = normalizeNumber(moqRaw); if (Number.isInteger(v) && v >= 0 && v <= 10_000_000) set("moq", v, "최소 생산수량"); else errors.push(`최소 생산수량 오류: ${moqRaw}`); }
     // 재고 — 파일에 값이 있는 칸만 바꾸고, 없는 칸은 기존 재고(없으면 0)

@@ -31,6 +31,10 @@ export interface BusinessReport {
   from: string;
   to: string;
   excluded: { demoProducts: number; seedSales: number };
+  /** 이 날짜 앞의 판매는 불러오지 않았다 (기간 안인데 자료가 없는 것이 아님). 기간 전체를 불러왔으면 null */
+  notLoadedBefore: string | null;
+  /** 고객 행동은 이 날짜부터만 불러왔다. 기간 전체면 null */
+  eventsLoadedSince: string | null;
   coverage: { salesRows: number; firstSale: string | null; lastSale: string | null; monthsWithSales: number; bySource: { manual: number; csv: number; api: number; seed: number } };
   sales: {
     monthly: MonthRow[];
@@ -39,7 +43,8 @@ export interface BusinessReport {
     avgMonthly: number;
     /** 완료된 달 기준 (진행 중인 이번 달 제외) */
     recent3: number;
-    prev3: number;
+    /** 직전 3개월 — 비교할 완료된 달이 6개가 안 되면 null (PASS 43, D-155) */
+    prev3: number | null;
     growth3: number | null;
     recentLabel: string;
     /** 진행 중인 달 (월 말일이 아니면 이번 달) — 표에 '진행 중' 표시 */
@@ -82,7 +87,8 @@ export function buildBusinessReport(s0: DataSnapshot, today: string, live: boole
   const complete = partialMonth ? monthly.filter((r) => r.month !== partialMonth) : monthly;
   const recentRows = complete.slice(-3);
   const recent3 = sum(recentRows);
-  const prev3 = sum(complete.slice(-6, -3));
+  // '직전 3개월'은 완료된 달이 6개 이상일 때만 — '올해'를 5~6월에 보면 직전 기간이 1~2개월뿐이라 3개월 대 1개월로 +200%가 나왔다 (PASS 43, D-155)
+  const prev3 = complete.length >= 6 ? sum(complete.slice(-6, -3)) : null;
   const recentLabel = recentRows.length ? `${recentRows[0].month.replace("-", ".")}~${recentRows[recentRows.length - 1].month.replace("-", ".")}` : "";
   const monthsWithSales = monthly.filter((r) => r.revenue > 0).length;
 
@@ -118,6 +124,9 @@ export function buildBusinessReport(s0: DataSnapshot, today: string, live: boole
     from,
     to,
     excluded: { demoProducts: live ? demoIds.size : 0, seedSales: live ? s0.sales.length - s.sales.length : 0 },
+    // 불러온 판매가 기간 시작보다 늦게 시작하면(Live는 최근 약 13개월만) 그 앞 달은 0이 아니라 '불러오지 않음' (PASS 43, D-158)
+    notLoadedBefore: s0.loadedSince && s0.loadedSince.sales > from ? s0.loadedSince.sales : null,
+    eventsLoadedSince: s0.loadedSince && s0.loadedSince.customerEvents.slice(0, 10) > from ? s0.loadedSince.customerEvents.slice(0, 10) : null,
     coverage: { salesRows: s.sales.length, firstSale: sortedDates[0] ?? null, lastSale: sortedDates[sortedDates.length - 1] ?? null, monthsWithSales, bySource: src },
     sales: {
       monthly,
@@ -126,7 +135,7 @@ export function buildBusinessReport(s0: DataSnapshot, today: string, live: boole
       avgMonthly: monthsWithSales ? Math.round(total / monthsWithSales) : 0,
       recent3,
       prev3,
-      growth3: change(recent3, prev3),
+      growth3: prev3 == null ? null : change(recent3, prev3),
       recentLabel,
       partialMonth,
       grossMargin: marginRate({ costedRevenue: costed, grossProfit: gross }),
@@ -175,7 +184,7 @@ export function businessReportRows(r: BusinessReport) {
   add("매출", "기간 합계", r.sales.total, "원", "sales_records");
   add("매출", "판매 수량", r.sales.units, "개", "sales_records");
   add("매출", `최근 완료 3개월 (${r.sales.recentLabel})`, r.sales.recent3, "원", "sales_records — 진행 중인 달 제외");
-  add("매출", "그 직전 3개월", r.sales.prev3, "원", "sales_records");
+  if (r.sales.prev3 != null) add("매출", "그 직전 3개월", r.sales.prev3, "원", "sales_records");
   if (r.sales.growth3 != null) add("매출", "최근 3개월 증감률", Math.round(r.sales.growth3 * 1000) / 10, "%", "(최근 완료 3개월 − 직전 3개월) ÷ 직전 3개월");
   if (r.sales.grossMargin != null) add("매출", "매출총이익률 (원가 입력 상품)", Math.round(r.sales.grossMargin * 1000) / 10, "%", `원가 입력 매출 비중 ${Math.round((r.sales.costedShare ?? 0) * 100)}%`);
   for (const c of r.channels.byType) add("채널 유형", c.type, c.revenue, "원", `비중 ${Math.round(c.share * 100)}%`);

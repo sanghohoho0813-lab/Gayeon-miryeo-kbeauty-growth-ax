@@ -60,11 +60,15 @@ export function measureOutcome(a: GrowthAction, s: DataSnapshot, today: string, 
   const days = lastDay < end ? 0 : daysBetween(end, lastDay) + 1;
   if (days === 0) return { measurable: true, target, before, after: { from: end, to: end, days: 0 }, complete: false, metrics: [] };
   const sum = (from: string, to: string) => s.sales.filter((x) => filter!(x) && x.saleDate >= from && x.saleDate <= to).reduce((acc, x) => ({ units: acc.units + x.units, revenue: acc.revenue + x.revenue }), { units: 0, revenue: 0 });
+  // 이전 기간도 판매 기록이 시작된 날부터만 센다 (PASS 43, D-154) — 기록이 승인 3일 전에 시작됐는데 14일로 나누면 이전 일평균이 1/5로 나와 '+367%'가 됐다
+  const firstSale = s.sales.reduce((mn, x) => (filter!(x) && (!mn || x.saleDate < mn) ? x.saleDate : mn), "");
+  if (firstSale && firstSale > before.from && firstSale <= before.to) before.from = firstSale;
+  const beforeDays = firstSale && firstSale <= before.to ? daysBetween(before.from, before.to) + 1 : 0;
   const b = sum(before.from, before.to), af = sum(end, lastDay);
   const metric = (label: string, unit: string, bv: number, av: number): OutcomeMetric => ({ label, unit, before: round1(bv), after: round1(av), change: bv > 0 ? (av - bv) / bv : null });
   const metrics = [
-    ...(key === "ch" ? [] : [metric("일평균 판매량", "개", b.units / windowDays, af.units / days)]),
-    metric("일평균 매출", "원", b.revenue / windowDays, af.revenue / days),
+    ...(key === "ch" ? [] : [metric("일평균 판매량", "개", beforeDays > 0 ? b.units / beforeDays : 0, af.units / days)]),
+    metric("일평균 매출", "원", beforeDays > 0 ? b.revenue / beforeDays : 0, af.revenue / days),
   ];
   return { measurable: true, target, before, after: { from: end, to: lastDay, days }, complete: days >= windowDays, metrics };
 }

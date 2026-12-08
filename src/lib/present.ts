@@ -1,3 +1,4 @@
+import { weeklyRevenue, weeklyUnits } from "./analytics";
 import type { AxModel } from "./model";
 import type { ActionStatus, Role } from "./types";
 import { can } from "./permissions";
@@ -26,19 +27,17 @@ export function slidesFor(role: Role): SlideDef[] {
   return SLIDES.filter((s) => fin || !s.financial);
 }
 
-/** 판매 기준일(마지막 판매일)에서 거꾸로 7일씩 n주 — 주간 매출·수량 */
+/** 판매 기준일에서 거꾸로 7일씩 n주(최대 8) — 주간 매출·수량.
+    대시보드 숫자 칸·추세선과 같은 판매 행(모든 채널)·같은 채널별 기준일로 센다 — 뒤 4칸 합 = '최근 4주 매출' (PASS 43, D-155).
+    날짜 라벨은 조직 기준일(salesAsOf) 기준 */
 export function weeklySales(m: AxModel, n = 8): { from: string; to: string; revenue: number; units: number }[] {
-  const out = Array.from({ length: n }, (_, i) => {
-    const to = addDaysISO(m.salesAsOf, -7 * (n - 1 - i));
-    return { from: addDaysISO(to, -6), to, revenue: 0, units: 0 };
+  const rev = weeklyRevenue(m.snapshot.sales, () => true, m.asOfFor);
+  const units = weeklyUnits(m.snapshot.sales, () => true, m.asOfFor);
+  const k = Math.min(n, 8);
+  return Array.from({ length: k }, (_, i) => {
+    const to = addDaysISO(m.salesAsOf, -7 * (k - 1 - i));
+    return { from: addDaysISO(to, -6), to, revenue: rev[8 - k + i], units: units[8 - k + i] };
   });
-  const first = out[0].from, last = out[n - 1].to;
-  for (const s of m.snapshot.sales) {
-    if (s.saleDate < first || s.saleDate > last) continue;
-    const w = out.find((x) => s.saleDate >= x.from && s.saleDate <= x.to);
-    if (w) { w.revenue += s.revenue; w.units += s.units; }
-  }
-  return out;
 }
 
 /** 4주 판매 증감 상위·하위 (이전 4주 판매가 있는 상품만 — 신규는 성장률이 과장됨) */

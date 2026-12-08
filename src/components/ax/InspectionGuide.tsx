@@ -28,10 +28,10 @@ export function InspectionGuide() {
 
   const steps: { title: string; href: string; show: string; say: string; evidence: string }[] = [
     { title: "대시보드 — 한 화면의 경영 현황", href: "/ax", show: "최근 4주 매출·SKU·재고 위험·B2B·수출, 이번 달 매출·이익·받을 돈", say: "흩어진 판매·재고·거래처 기록을 매일 한 화면에서 봅니다.", evidence: `최근 4주 매출 ${formatKRW(k.revenue28)} · 최근 판매 기록 ${k.lastSaleDate ? formatDateKR(k.lastSaleDate) : "없음"}` },
-    { title: "고객 AI 추천 — 고객 화면에서 직접 시연", href: "/beauty/finder", show: "피부 고민·사용감·예산 선택 → STEP별 루틴 → 제품 상세 → 구매처 이동", say: "고객이 고른 조건으로 제품과 사용 순서를 추천하고, 추천 이유를 함께 보여줍니다.", evidence: `최근 7일 추천 완료 ${c.finderSessionsRecent}세션 · 구매처 이동 ${c.recent.outbound_purchase_click}건` },
-    { title: "고객 행동이 운영으로 연결", href: "/ax/customers", show: "방금 시연한 추천·찜·구매처 이동이 고객 인사이트에 반영되는 것", say: "고객 화면의 행동이 익명으로 기록되어 제품별 관심도로 집계됩니다.", evidence: `기록된 고객 행동 ${c.totalCount.toLocaleString()}건 (최근 7일 추천 완료 ${c.finderSessionsRecent}세션)` },
+    { title: "고객 AI 추천 — 고객 화면에서 직접 시연", href: "/beauty/finder", show: "피부 고민·사용감·예산 선택 → STEP별 루틴 → 제품 상세 → 구매처 이동", say: "고객이 고른 조건으로 제품과 사용 순서를 추천하고, 추천 이유를 함께 보여줍니다.", evidence: `최근 7일 추천 완료 ${c.recent.finder_complete}건 · 구매처 이동 ${c.recent.outbound_purchase_click}건` },
+    { title: "고객 행동이 운영으로 연결", href: "/ax/customers", show: "방금 시연한 추천·찜·구매처 이동이 고객 인사이트에 반영되는 것", say: "고객 화면의 행동이 익명으로 기록되어 제품별 관심도로 집계됩니다.", evidence: `${s.loadedSince ? "최근 60일 고객 행동" : "기록된 고객 행동"} ${c.totalCount.toLocaleString()}건 (최근 7일 추천 완료 ${c.recent.finder_complete}건)` },
     { title: "AI Growth Center — 판단 → 승인 → 실행 → 결과", href: "/ax/growth", show: "Action 하나를 열어 판단 근거·승인자·처리 이력·결과(KPI 전후)를 보여주기", say: "시스템은 규칙으로 할 일을 제안하고, 승인·실행·결과 기록은 사람이 합니다. 모든 단계가 이력으로 남습니다.", evidence: `진행 중 ${open}건 · 완료 ${done}건` },
-    { title: "제품·재고·생산", href: "/ax/products", show: "SKU별 판매속도·예상 소진일·추천 발주량", say: "판매속도와 재고로 소진일을 계산해 생산·발주 시점을 미리 봅니다.", evidence: `재고 위험 SKU ${k.stockRiskSku}개 / 전체 ${k.totalSku}개` },
+    { title: "제품·재고·생산", href: "/ax/products", show: "SKU별 판매속도·예상 소진일·추천 발주량", say: "판매속도와 재고로 소진일을 계산해 생산·발주 시점을 미리 봅니다.", evidence: `재고 위험 SKU ${k.stockRiskSku}개 / 등록 ${k.totalSku}개` },
     { title: "실증·Evidence — 도입 효과의 근거", href: "/ax/reports", show: "Money KPI 3개 Baseline(도입 전 기준)과 현재, 대표가 확정한 Proof", say: "효과는 도입 전 기준값을 잠근 뒤 같은 방법으로 측정해 비교합니다. 기준값이 없으면 개선률을 말하지 않습니다.", evidence: `Baseline 잠금 ${baselines}/3 · 확정 Proof ${confirmed}건` },
     { title: "자료 출력 — 사업화 실적 자료·주간 리포트", href: "/ax/business", show: "사업화 실적 자료와 주간 리포트를 인쇄·PDF로", say: "제출 자료의 숫자는 모두 이 시스템 기록에서 계산된 것입니다.", evidence: `판매 기록 ${s.sales.length.toLocaleString()}행${firstSale ? ` (${formatDateKR(firstSale)}부터)` : ""}` },
   ];

@@ -10,7 +10,7 @@ import { toast } from "./Toast";
 import { useData, useModel } from "@/components/providers/DataProvider";
 import { useSession } from "@/components/providers/SessionProvider";
 import { can } from "@/lib/permissions";
-import { daysBetween, formatDateKR } from "@/lib/date";
+import { daysBetween, formatDateKR, todayISO } from "@/lib/date";
 import { dDayLabel, repurchaseDue, repurchaseSchedule } from "@/lib/repurchase";
 import type { CustomerAccount } from "@/lib/types";
 
@@ -36,7 +36,8 @@ export function CustomerMembers() {
   if (!can(role, "view_customers")) {
     return <DataCard id="members" title="회원 · 재구매"><p className="text-[0.92rem] text-ink-soft">고객 회원 정보는 개인정보 보호를 위해 대표·관리자만 열람합니다.</p></DataCard>;
   }
-  const recent30 = accounts.filter((a) => daysBetween(a.createdAt.slice(0, 10), m.today) <= 30).length;
+  // 오늘 포함 30일(오늘−29일 ~ 오늘), 가입 시각은 한국 날짜로 (PASS 43, D-155) — 예전에는 31일 창에 UTC 날짜였다
+  const recent30 = accounts.filter((a) => { const t = new Date(a.createdAt); if (Number.isNaN(t.getTime())) return false; const ago = daysBetween(todayISO(t), m.today); return ago >= 0 && ago <= 29; }).length;
   const consent = accounts.filter((a) => a.marketingConsent).length;
   const purchaseCount = new Map<string, number>();
   for (const p of purchases) purchaseCount.set(p.customerUserId, (purchaseCount.get(p.customerUserId) ?? 0) + 1);

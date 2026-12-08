@@ -45,8 +45,11 @@ export function buildModel(snapshot: DataSnapshot): AxModel {
   const metrics = new Map(
     snapshot.products.map((p) => [p.id, computeProductMetrics(p, snapshot.inventory.find((i) => i.productId === p.id), snapshot.sales, today, asOfFor, planning)])
   );
-  const channelStats = computeChannelStats(snapshot.channels.filter((c) => c.active), snapshot.sales, asOfFor);
-  const kpis = computeKpis(snapshot.products, metrics, channelStats, snapshot.sales);
+  // 합계(KPI)는 모든 채널, 채널 목록·비교는 사용 중인 채널 — 채널을 껐다고 이미 판 매출이 '최근 4주 매출'에서 빠지지 않게 (PASS 43, D-155).
+  // 상품별 지표·대시보드 추세선은 원래 모든 판매 행을 세므로, 이제 세 숫자가 같은 판매 행을 본다.
+  const allChannelStats = computeChannelStats(snapshot.channels, snapshot.sales, asOfFor);
+  const channelStats = allChannelStats.filter((c) => c.channel.active);
+  const kpis = computeKpis(snapshot.products, metrics, allChannelStats, snapshot.sales, today);
   const customer = computeCustomerInsight(snapshot.customerEvents);
   const candidates = generateCandidates({
     products: snapshot.products, metrics, channelStats, interest: customer.productInterest,

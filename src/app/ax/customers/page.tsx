@@ -113,7 +113,7 @@ export default function CustomersPage() {
         <KpiCard label="Finder 시작 (7일)" value={c.recent.finder_start} format={(v) => `${Math.round(v)}건`} sub={`이전 7일 ${c.prev.finder_start}`} />
         <KpiCard label="Finder 완료 (7일)" value={c.recent.finder_complete} format={(v) => `${Math.round(v)}건`} sub={`이전 7일 ${c.prev.finder_complete}`} />
         <KpiCard label="Passport 저장 (7일)" value={c.recent.passport_save} format={(v) => `${Math.round(v)}건`} sub="핵심 전환 행동" />
-        <KpiCard label="Finder → Passport 전환" value={(c.conversionRecent ?? 0) * 100} format={(v) => (c.conversionRecent == null ? "-" : `${v.toFixed(1)}%`)} sub={`이전 7일 ${formatPct(c.conversionPrev, false)} · Baseline 미확정`} href="/ax/reports" />
+        <KpiCard label="Finder → Passport 전환" value={(c.conversionRecent ?? 0) * 100} format={(v) => (c.conversionRecent == null ? "-" : `${v.toFixed(1)}%`)} sub={`행동 수 기준 · 이전 7일 ${formatPct(c.conversionPrev, false)}`} href="/ax/reports" />
       </div>
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="mb-4 mt-5" panelId="cust-panel" label="고객 인사이트 보기" />
@@ -221,7 +221,7 @@ export default function CustomersPage() {
               ))}
             </ul>
           )}
-          <p className="mt-2 text-[0.78rem] text-ink-soft">익명 세션 기준 · 개인정보 미수집 · 총 {c.totalCount.toLocaleString()}건 (DEMO 기준값 포함)</p>
+          <p className="mt-2 text-[0.78rem] text-ink-soft">익명 세션 기준 · 개인정보 미수집 · {m.snapshot.loadedSince ? "최근 60일" : "총"} {c.totalCount.toLocaleString()}건{m.snapshot.customerEvents.some((e) => e.origin === "seed") ? " (DEMO 기준값 포함)" : ""}</p>
         </DataCard>
       )}
 

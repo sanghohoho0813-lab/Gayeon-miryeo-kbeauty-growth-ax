@@ -52,7 +52,7 @@ export default function ReportsPage() {
 
   const operating: [string, string, EvStatus][] = [
     ["Action 실행률", `${doneActions}/${m.actions.length} 완료`, doneActions ? "증거 축적중" : "측정중"],
-    ["고객 행동 데이터 축적", `${m.customer.totalCount.toLocaleString()}건 (실제 발생 ${m.customer.liveCount})`, m.customer.liveCount ? "증거 축적중" : "측정중"],
+    [m.snapshot.loadedSince ? "고객 행동 데이터 (최근 60일)" : "고객 행동 데이터 축적", `${m.customer.totalCount.toLocaleString()}건 (실제 발생 ${m.customer.liveCount})`, m.customer.liveCount ? "증거 축적중" : "측정중"],
     ["재고 위험 대응", `재고 관련 Proof ${proofs.filter((p) => p.eventType === "INVENTORY_RISK_RESPONSE").length}건`, "측정중"],
     ["Money KPI 기준값", `${money.filter((k) => k.baseline).length}/3 잠금`, money.every((k) => k.baseline) ? "증거 축적중" : "기준값 필요"],
   ];

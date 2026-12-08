@@ -48,13 +48,14 @@ function Inner() {
   const manualSales = sales.filter((x) => x.source !== "seed");
   const money = measureMoneyKpis(s, r);
   const open = m.actions.filter((a) => a.status === "NEW" || a.status === "REVIEWED" || a.status === "IN_PROGRESS").slice(0, 5);
-  const pilotWeek = s.org.pilotStartedOn ? Math.floor(daysBetween(s.org.pilotStartedOn, r.from) / 7) : null;
+  // 실증·보고 모드와 같은 날 기준 (PASS 43, D-155) — 예전에는 그 주 월요일 기준이라 Pilot을 월요일에 시작하지 않으면 한 주 적게 나왔다
+  const pilotWeek = s.org.pilotStartedOn ? Math.floor(daysBetween(s.org.pilotStartedOn, r.to < m.today ? r.to : m.today) / 7) : null;
 
   const gaps = [
     !s.org.pilotStartedOn && "Pilot 시작일(Week 0) 미지정",
     !s.org.axOwnerName && "AX OWNER 미지정",
     money.some((k) => !k.baseline) && `Money KPI Baseline 미잠금 ${money.filter((k) => !k.baseline).map((k) => k.key).join(", ")}`,
-    manualSales.length === 0 && "이번 주 직접 입력한 판매 데이터 없음",
+    manualSales.length === 0 && "이번 주 날짜의 판매 기록 없음 (주·월 단위로 올리는 채널은 다음 입력 때 채워집니다)",
     events.length === 0 && "이번 주 고객 이벤트 없음",
   ].filter(Boolean) as string[];
 
@@ -103,7 +104,7 @@ function Inner() {
             <Stat label="Passport 저장 세션" value={sessions("passport_save")} />
             <Stat label="찜 추가" value={count("wishlist_add")} />
             <Stat label="구매채널 클릭" value={count("outbound_purchase_click")} />
-            <Stat label="판매 입력 행 (직접)" value={manualSales.length} />
+            <Stat label="판매 기록 행 (이번 주 날짜)" value={manualSales.length} />
             {fin ? <Stat label="판매 매출 (기록 기준)" value={formatKRW(sales.reduce((a, x) => a + x.revenue, 0))} /> : <Stat label="판매 수량" value={sales.reduce((a, x) => a + x.units, 0)} />}
           </div>
         </Section>

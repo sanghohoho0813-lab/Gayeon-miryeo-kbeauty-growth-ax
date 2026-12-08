@@ -91,6 +91,7 @@ export function BusinessReportView() {
               <p className="text-[0.8rem] font-semibold tracking-wide text-ink-soft">사업화 실적 자료 · 시스템 기록 근거</p>
               <h2 className="mt-1 text-[1.5rem] font-bold">{m.snapshot.org.name}</h2>
               <p className="tabular mt-1 text-[0.95rem]" data-testid="business-period">{r.periodLabel} · {formatDateKR(r.from)} ~ {formatDateKR(r.to)}</p>
+              {r.notLoadedBefore && <p className="mt-1 text-[0.86rem] font-semibold" style={{ color: "var(--danger)" }} data-testid="business-not-loaded">판매 기록은 {formatDateKR(r.notLoadedBefore)} 이후만 불러옵니다(최근 약 13개월). 그 앞 달은 0이 아니라 빠진 것이므로, 이 기간의 합계를 연간 실적으로 쓰지 마세요.</p>}
             </div>
             <div className="text-right text-[0.84rem]">
               <StatusBadge tone={isLive ? "success" : "warning"}>{DATA_SOURCE_LABEL}</StatusBadge>
@@ -154,6 +155,7 @@ export function BusinessReportView() {
         )}
 
         <Section n={4} title="고객 반응 (MIRYEO AI Beauty)">
+          {r.eventsLoadedSince && <p className="mb-2 text-[0.84rem]" style={{ color: "var(--warning)" }} data-testid="business-events-range">고객 행동 숫자는 {formatDateKR(r.eventsLoadedSince)} 이후(최근 60일)만 셉니다. 그 앞 기간은 이 화면에 불러오지 않습니다.</p>}
           <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3">
             <Stat label="AI 제품 추천 완료 (세션)" value={r.customers.finderSessions.toLocaleString()} />
             <Stat label="추천 결과 확인 (세션)" value={r.customers.recommendationViews.toLocaleString()} />
