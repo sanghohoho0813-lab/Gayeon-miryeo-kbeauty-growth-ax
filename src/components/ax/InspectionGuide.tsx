@@ -9,6 +9,7 @@ import { AI_BRIEFING_UI, PRIVACY_POLICY_URL, isLive } from "@/lib/config";
 import { formatDateKR } from "@/lib/date";
 import { formatKRW } from "@/lib/analytics";
 import { activeBaseline, measureMoneyKpis, lastDays, formatKpiValue, formatChange } from "@/lib/evidence";
+import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones } from "@/lib/evidence-pack";
 
 /* 면담·현장확인 대비 (계약 제9조 ①, 별지 제2호 3단계) — 심사·확인 담당자 앞에서 실제 화면으로 보여줄 순서와 근거.
    답변은 시스템이 보여줄 수 있는 사실과 현재 데이터만 쓴다. 회사 고유 답변(계획·재무)은 '대표 답변 준비'로 남긴다. */
@@ -25,6 +26,11 @@ export function InspectionGuide() {
   const improved = kpis.filter((x) => x.change);
   const firstSale = s.sales.reduce<string | null>((a, x) => (!a || x.saleDate < a ? x.saleDate : a), null);
   const patents = s.techAssets.filter((t) => t.kind === "특허" || t.kind === "기술인증" || t.kind === "벤처기업확인");
+  // 대표 의존도 · 12주 진행 (PASS 52, D-168) — Evidence Pack·실증 화면과 같은 계산
+  const pack = buildEvidencePack(s, m.today, isLive);
+  const stages = pilotMilestones(s, pack, m.today);
+  const d = pack.delegation;
+  const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 
   const steps: { title: string; href: string; show: string; say: string; evidence: string }[] = [
     { title: "대시보드 — 한 화면의 경영 현황", href: "/ax", show: "최근 4주 매출·SKU·재고 위험·B2B·수출, 이번 달 매출·이익·받을 돈", say: "흩어진 판매·재고·거래처 기록을 매일 한 화면에서 봅니다.", evidence: `최근 4주 매출 ${formatKRW(k.revenue28)} · 최근 판매 기록 ${k.lastSaleDate ? formatDateKR(k.lastSaleDate) : "없음"}` },
@@ -41,6 +47,8 @@ export function InspectionGuide() {
     { q: "화면의 숫자는 어떻게 계산한 것입니까?", a: "대시보드의 '숫자 근거'에서 매출·이익·받을 돈·재고 위험마다 정의·기간·구성을 보여 주고, 그 숫자를 만든 원본 행을 CSV로 내려받을 수 있습니다. 내려받은 행을 더하면 화면의 숫자와 같습니다." },
     { q: "실제로 업무에 쓰고 있습니까?", a: `판매 기록 ${s.sales.length.toLocaleString()}행${firstSale ? `(${formatDateKR(firstSale)}부터)` : ""}, 최근 판매 기록 ${k.lastSaleDate ? formatDateKR(k.lastSaleDate) : "없음"}, Action 완료 ${done}건과 처리 이력, 주간 리포트로 보여줍니다.${isLive ? "" : " (현재 DEMO 데이터 — 실제 사용 근거로 제시 불가)"}` },
     { q: "도입 효과가 있습니까?", a: improved.length ? improved.map((x) => `${x.name}: Baseline ${formatKpiValue(x.baseline!.value, x.unit)} → 현재 ${formatKpiValue(x.current, x.unit)} (${formatChange(x.change!, x.unit)}, ${x.sampleLabel})`).join(" / ") : "도입 전 기준값(Baseline)이 잠기지 않았거나 측정값이 없어 개선률을 제시할 수 없습니다. 실증·Evidence에서 Baseline을 먼저 잠그세요." },
+    { q: "대표 혼자 처리하는 것 아닙니까?", a: d.othersKnown ? `${pack.pilotStart ? "Pilot 기간" : "최근 13주"} 완료한 Action ${d.othersKnown}건 중 관리자·직원이 처리한 것이 ${d.done.ADMIN + d.done.STAFF}건(${pct(d.othersShare)})입니다.${d.trend && d.trend.early.known && d.trend.recent.known ? ` ${d.trend.early.label} ${pct(d.trend.early.share)} → ${d.trend.recent.label} ${pct(d.trend.recent.share)}.` : ""} 처리한 사람의 역할은 처리할 때 기록되며(이름으로 짐작하지 않음), 사람별 기록은 12주 Evidence Pack §5에 있습니다.` : "아직 처리한 사람의 역할을 아는 완료 Action이 없습니다. 역할은 처리할 때 기록되며, 쌓이면 12주 Evidence Pack §5에 대표 외 처리 비율로 보입니다." },
+    { q: "12주 실증은 어디까지 진행됐습니까?", a: pack.pilotStart && pack.currentWeek != null && pack.currentWeek >= 0 ? `${pack.currentWeek > 12 ? "12주 완료" : `지금 Week ${pack.currentWeek}`} — ${stages.map((x) => `${x.title} ${MILESTONE_STATE_LABEL[x.state]}`).join(" · ")}. 단계별 판정 기준과 기록은 실증 화면 '12주 실증 진행'과 Evidence Pack §1에 있습니다.` : pack.pilotStart ? `Pilot 시작 전입니다(시작 ${formatDateKR(pack.pilotStart)}).` : "Pilot 시작일(Week 0)을 아직 지정하지 않았습니다. 지정하면 12주 계획의 단계별 판정이 시작됩니다." },
     { q: "고객 개인정보는 어떻게 관리합니까?", a: `회원가입 시 필수·선택 동의를 분리하고 동의 시각·버전을 저장합니다(${PRIVACY_POLICY_URL ? "처리방침 연결됨" : isLive ? "처리방침 미설정 — 가입 닫힘" : "DEMO — 처리방침 미연결"}). 직원 계정은 고객 개인정보를 볼 수 없고, 탈퇴 시 계정·구매기록을 삭제합니다. 비회원 추천은 익명으로 기록합니다.` },
     { q: "데이터는 어디에 저장됩니까?", a: isLive ? "클라우드 데이터베이스(Supabase, PostgreSQL)에 저장되며, 대표·관리자·직원 역할별 접근 규칙이 데이터베이스에서 강제됩니다." : "현재는 DEMO 모드로 이 브라우저에만 저장됩니다. 운영 전환 시 클라우드 데이터베이스(Supabase)로 옮깁니다." },
     { q: "특허·기술 차별성은 무엇입니까?", a: patents.length ? `시스템에 기록된 상태: ${patents.map((t) => `${t.kind} ${t.status}`).join(", ")}. 세부 내용은 특허기술자료로 설명합니다.` : "설정 > 기술자산에 상태를 기록해 두면 이곳에 표시됩니다. 세부 내용은 특허기술자료로 설명합니다.", company: true },

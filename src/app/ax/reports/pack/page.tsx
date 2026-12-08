@@ -11,7 +11,7 @@ import { membersApi } from "@/lib/members";
 import { DATA_SOURCE_LABEL, isLive } from "@/lib/config";
 import { formatDateKR, formatDateTimeKR } from "@/lib/date";
 import { formatChange, formatKpiValue } from "@/lib/evidence";
-import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones, packEventsFrom, packProofsCsv, packWeeksCsv, withPackEvents, type DelegationSpan, type PackMember, type PackWeek } from "@/lib/evidence-pack";
+import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones, packEventsFrom, packPeopleCsv, packProofsCsv, packWeeksCsv, withPackEvents, type DelegationSpan, type PackMember, type PackWeek } from "@/lib/evidence-pack";
 import type { CustomerEvent } from "@/lib/types";
 import { downloadCSV } from "@/lib/export";
 import type { KpiKey, ProofStatus } from "@/lib/types";
@@ -72,6 +72,7 @@ export default function EvidencePackPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button className="btn-secondary !min-h-[40px] text-[0.88rem]" disabled={p.weeks.length === 0} onClick={() => downloadCSV(file("weeks"), packWeeksCsv(p))} data-testid="pack-csv-weeks"><Download size={15} aria-hidden /> 주별 표 CSV</button>
           <button className="btn-secondary !min-h-[40px] text-[0.88rem]" disabled={p.proofs.length === 0} onClick={() => downloadCSV(file("proofs"), packProofsCsv(p))} data-testid="pack-csv-proofs"><Download size={15} aria-hidden /> Proof 목록 CSV</button>
+          <button className="btn-secondary !min-h-[40px] text-[0.88rem]" disabled={p.people.length === 0} onClick={() => downloadCSV(file("people"), packPeopleCsv(p))} data-testid="pack-csv-people"><Download size={15} aria-hidden /> 처리 참여 CSV</button>
           <button className="btn-primary !min-h-[40px] text-[0.9rem]" onClick={() => window.print()}><Printer size={16} aria-hidden /> 인쇄 / PDF 저장</button>
         </div>
       </div>

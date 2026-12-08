@@ -425,6 +425,13 @@ export function packWeeksCsv(p: EvidencePack): CsvRow[] {
   }));
 }
 
+/** 처리 참여 CSV (PASS 52, D-168) — 사람별 착수·완료·Proof 기록과 역할·역할 출처. 화면 §5 표와 같은 값 */
+export const ROLE_SOURCE_LABEL: Record<RoleSource, string> = { recorded: "처리 당시 기록", members: "지금 구성원 목록", name: "Demo 역할 이름" };
+export function packPeopleCsv(p: EvidencePack): CsvRow[] {
+  const ROLE: Record<Role, string> = { OWNER: "대표", ADMIN: "관리자", STAFF: "직원" };
+  return p.people.map((x) => ({ 이름: x.name, 역할: x.role ? ROLE[x.role] : "확인 불가", "역할 출처(가장 최근 기록)": x.roleSource ? ROLE_SOURCE_LABEL[x.roleSource] : "", "승인·착수": x.started, 완료: x.done, "Proof 기록": x.proofs }));
+}
+
 /** Proof 목록 CSV */
 export function packProofsCsv(p: EvidencePack): CsvRow[] {
   const STATUS: Record<ProofStatus, string> = { RESULT_CONFIRMED: "결과 확정", RECORDED: "측정중", REJECTED: "반려" };
