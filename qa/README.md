@@ -24,6 +24,7 @@ PASS 35부터는 다시 만든 검수를 이 폴더에 두고, 회차마다 `pas
 | `pass51.mjs` | PASS 51 검수 — 사업화 실적 자료 숫자 근거: 근거 값 = 자료 칸 · CSV 합 = 값 · 이익률 = CSV 비 · 기간 2가지 · axe · 390 (D-167) |
 | `pass52.mjs` | PASS 52 검수 — 현장확인 예상 질문 '대표 혼자?'·'12주 어디까지?'의 답 = Evidence Pack 계산 · 처리 참여 CSV = §5 표 (D-168) |
 | `pass53.mjs` | PASS 53 검수 — 보고 모드 숫자 슬라이드 '숫자 근거' → 대시보드 근거 서랍에서 그 숫자 펼침 · 닫기 그대로 · 직원 없음 (D-169) |
+| `pass55.mjs` | PASS 55 검수 — 12주 판정이 사업화 실적 자료 AX 칸·Evidence Pack §7 한계에도 같은 계산으로 (D-171) |
 | `numbers.mjs` | 숫자 대조 (PASS 43, D-154 ~ D-156) — 자료를 바꿔 가며(채널 끄기·막 팔리기 시작한 상품·판매 없는 상품·입력 지연·미래 날짜·이번 달 입력 전) 화면 사이 같은 숫자·라벨대로 센 값인지 |
 | `load-ts.mjs` | 단위 검수용 — `src/lib`의 순수 계산 모듈을 그 자리에서 옮겨 불러온다 (가져오기 경로를 따라감) |
 | `perf.mjs` | 첫 화면 성능 — 화면별 첫 로드 JS 크기·차트·Supabase 포함 여부·기준선, 휴대폰 조건 FCP·LCP·CLS·TBT (PASS 38, D-139 ~ D-141). `PERF_ONLY=size`면 크기만 |
@@ -78,6 +79,7 @@ AXE_PATH=… node qa/pass50.mjs
 AXE_PATH=… node qa/pass51.mjs
 AXE_PATH=… node qa/pass52.mjs
 AXE_PATH=… node qa/pass53.mjs
+AXE_PATH=… node qa/pass55.mjs
 node qa/perf.mjs
 ```
 - 계산식·기간·라벨을 고치면 `unit43`과 `numbers`를 함께 돌린다. 시연 자료는 12개월이 꽉 차 있어, 새 상품·첫 몇 주·입력 지연에서만 나오는 결함은 시연 화면으로는 안 보인다(D-154).

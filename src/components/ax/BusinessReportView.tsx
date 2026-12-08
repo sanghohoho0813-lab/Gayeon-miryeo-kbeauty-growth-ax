@@ -12,6 +12,7 @@ import { downloadCSV } from "@/lib/export";
 import { useState, useEffect } from "react";
 import { buildBusinessReport, businessReportRows, REPORT_PERIODS, type ReportPeriod, type Share } from "@/lib/business-report";
 import { BusinessBasisButton } from "./MetricBasis";
+import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones } from "@/lib/evidence-pack";
 
 /* 사업화 실적 자료 — 정책자금·보증·벤처 신청서에 첨부할 '시스템 기록 근거'. 인쇄·PDF·CSV.
    평가 문장·전망·회사 소개는 쓰지 않는다 (신청서 본문은 대표가 작성). */
@@ -21,6 +22,9 @@ export function BusinessReportView() {
   const m = useModel();
   const [period, setPeriod] = useState<ReportPeriod>("last12");
   const r = buildBusinessReport(m.snapshot, m.today, isLive, period);
+  // 12주 계획 판정 · 대표 외 완료 (PASS 55, D-171) — 실증 화면·Evidence Pack과 같은 계산 (기간 선택과 무관하게 Pilot 기준)
+  const pack = buildEvidencePack(m.snapshot, m.today, isLive);
+  const stages = pilotMilestones(m.snapshot, pack, m.today);
   const max = Math.max(1, ...r.sales.monthly.map((x) => x.revenue));
   const empty = r.coverage.salesRows === 0;
   // 모바일 목차 (PASS 37, D-137) — 자료가 화면 6개 길이라 절을 바로 오가게. 지금 보는 절을 표시하고, 인쇄에는 나오지 않음
@@ -177,6 +181,13 @@ export function BusinessReportView() {
             <Stat label="Proof 결과 확정 (대표)" value={`${r.ax.proofsConfirmed}건`} />
             <Stat label="실증 시작 · AX OWNER" value={`${r.ax.pilotStartedOn ? formatDateKR(r.ax.pilotStartedOn) : "미지정"} · ${r.ax.axOwner || "미지정"}`} />
           </div>
+          {pack.pilotStart && pack.currentWeek != null && pack.currentWeek >= 0 && (
+            <p className="mt-2 text-[0.84rem]" data-testid="business-milestones">
+              <b>12주 계획 판정</b> ({pack.currentWeek > 12 ? "12주 완료" : `지금 Week ${pack.currentWeek}`}) — {stages.map((x) => `${x.title} ${MILESTONE_STATE_LABEL[x.state]}`).join(" · ")}
+              {pack.delegation.othersKnown > 0 && <> · 대표 외 완료 {Math.round((pack.delegation.othersShare ?? 0) * 100)}% (완료 {pack.delegation.othersKnown}건)</>}
+              <span className="text-ink-soft"> — 기준과 기록은 12주 Evidence Pack §1·§5</span>
+            </p>
+          )}
           <table className="mt-3 w-full text-[0.84rem]">
             <thead><tr className="text-left text-ink-soft"><th className="py-1 font-semibold">Money KPI (최근 28일)</th><th className="py-1 font-semibold">현재</th><th className="py-1 font-semibold">Baseline (도입 전 기준)</th></tr></thead>
             <tbody>

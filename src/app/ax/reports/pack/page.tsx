@@ -257,6 +257,7 @@ export default function EvidencePackPage() {
                 <li>Proof 출처: {Object.keys(p.provenance.proofBySource).length ? Object.entries(p.provenance.proofBySource).map(([k, v]) => `${k} ${v}건`).join(" · ") : "없음"}</li>
                 <li>Action 판단 방식: {Object.keys(p.provenance.actionsByMethod).length ? Object.entries(p.provenance.actionsByMethod).map(([k, v]) => `${k} ${v}건`).join(" · ") : "없음"} (사람 승인 필수)</li>
                 {p.gaps.map((g) => <li key={g} style={{ color: "var(--warning)" }}>{g}</li>)}
+                {milestones.filter((x) => x.state === "missed").map((x) => <li key={x.key} style={{ color: "var(--warning)" }} data-testid="pack-gap-missed">12주 계획 {x.title} 미충족 — {x.detail}</li>)}
                 {can(role, "manage_org") && !p.pilotStart && <li data-print="hide"><Link href="/ax/settings#pilot" className="font-semibold underline">설정에서 Pilot 시작일 지정 →</Link></li>}
               </ul>
             </Section>
