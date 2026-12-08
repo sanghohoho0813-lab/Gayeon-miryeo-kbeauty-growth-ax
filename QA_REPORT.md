@@ -1,10 +1,11 @@
-# QA_REPORT — MIRYEO K-Beauty Growth AX (PASS 50)
+# QA_REPORT — MIRYEO K-Beauty Growth AX (PASS 51)
 
-DATE: 2026-12-08 · Next.js 16.4.6 · MODE TESTED: DEMO (PASS 35~50 — Live E2E 미실행, 아래 참고) · PASS 38은 Live 빌드 컴파일·묶음 구성까지 확인 · BROWSER: Chromium (Playwright)
+DATE: 2026-12-08 · Next.js 16.4.6 · MODE TESTED: DEMO (PASS 35~51 — Live E2E 미실행, 아래 참고) · PASS 38은 Live 빌드 컴파일·묶음 구성까지 확인 · BROWSER: Chromium (Playwright)
 
 ## 1. Release Gate
 | 항목 | 결과 |
 |---|---|
+| **PASS 51 사업화 실적 자료 숫자 근거 (D-167)** — 새 `qa/unit51` 32 · 새 `qa/pass51`(근거 값 = 자료 칸 · CSV 합 = 값 · 이익률 = CSV 비 · 기간 2가지 · 두 화면 폭 · axe) · `npm run qa`: 29종 1,967건 통과·실패 0 · Live 빌드 컴파일 · typecheck · build | **PASS** (Live E2E 미실행) |
 | **PASS 50 주간 리포트·보고 모드 판정 (D-166)** — 새 `qa/pass50`(주간 리포트 대표 외·역할 모름 · 보고 모드 판정·대표 외 완료 · Pilot 미지정 · axe · 390) · `npm run qa`: 27종 1,911건 통과·실패 0 · Live 빌드 컴파일 · typecheck · build | **PASS** (Live E2E 미실행) |
 | **PASS 49 12주 계획 판정 (D-165)** — 새 `qa/unit49` 18(충족·늦게·미충족·미리 충족·시작 전·시작 전 Proof 제외·알림) · 새 `qa/pass49`(Pilot 미지정 · Week 5 기록 → 단계별 판정 두 화면 폭 · Pack 표 = 실증 화면 · 알림 대표만 · 대표 개인의존도 실측 · axe · 390) · `npm run qa`: 26종 1,893건 통과·실패 0 · Live 빌드 컴파일 · typecheck · build | **PASS** (Live E2E 미실행) |
 | **PASS 48 처리 당시 역할 · 대표 외 처리 비율 (D-164)** — 새 `qa/unit48` 21(역할 찾는 순서 · 이름으로 짐작 안 함 · 주별 합 = 완료 수 · 처음/최근 4주 · 겹침 · Pilot 미지정 · Live 행 변환) · 새 `qa/pass48` 23(넣은 기록의 비율·추이·주별 열·CSV 합 = 화면 · 사람별 역할 · axe · 390 · 실제 처리 흐름에서 OWNER·STAFF 기록) · `qa/pass45` 열 위치 갱신 · `npm run qa`: 24종 1,854건 통과·실패 0 · Live 빌드 컴파일 · typecheck · build · setup_all.sql 최신 확인 | **PASS** (migration 012의 SQL 검수 `supabase/tests/80` 미실행 — 로컬 Postgres를 띄울 수 없음 · Live E2E 미실행) |

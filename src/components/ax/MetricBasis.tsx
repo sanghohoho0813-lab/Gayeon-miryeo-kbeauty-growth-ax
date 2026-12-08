@@ -11,14 +11,16 @@ import { useSession } from "@/components/providers/SessionProvider";
 import { copyText } from "@/lib/clipboard";
 import { isLive } from "@/lib/config";
 import { downloadCSV } from "@/lib/export";
-import { basisText, buildMetricBasis, FINANCIAL_METRICS, METRIC_KEYS, type MetricBasis, type MetricKey } from "@/lib/metric-basis";
+import { basisText, buildMetricBasis, FINANCIAL_METRICS, METRIC_KEYS, type BasisKey, type MetricBasis, type MetricKey } from "@/lib/metric-basis";
+import { buildBusinessBasis } from "@/lib/business-basis";
+import type { ReportPeriod } from "@/lib/business-report";
 import { can } from "@/lib/permissions";
 
 /* 숫자 근거 (PASS 44, D-159) — 대시보드 핵심 숫자가 어떻게 센 값인지: 정의 · 기간 · 구성 · 주의 · 원본 행(CSV).
    주소에 ?basis=키 가 있으면 그 숫자를 펼친 채 연다(현장확인 안내·보고에서 바로 열기). */
 
 // 파일 이름은 다른 내보내기처럼 영문으로 (한글 이름은 브라우저에 따라 버려진다)
-const FILE: Record<MetricKey, string> = { revenue28: "revenue_4w", b2bExport: "b2b_export_4w", monthRevenue: "revenue_month", grossProfit: "gross_profit_month", receivables: "receivables", stockRisk: "stock_risk" };
+const FILE: Record<BasisKey, string> = { revenue28: "revenue_4w", b2bExport: "b2b_export_4w", monthRevenue: "revenue_month", grossProfit: "gross_profit_month", receivables: "receivables", stockRisk: "stock_risk", bizTotal: "business_revenue", bizRecent3: "business_recent3", bizMargin: "business_margin" };
 const isKey = (v: string | null): v is MetricKey => !!v && (METRIC_KEYS as string[]).includes(v);
 
 export function MetricBasisButton() {
@@ -30,7 +32,7 @@ export function MetricBasisButton() {
   const keys = useMemo(() => METRIC_KEYS.filter((k) => fin || !FINANCIAL_METRICS.includes(k)), [fin]);
   const asked = params.get("basis");
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState<MetricKey | null>(null);
+  const [active, setActive] = useState<BasisKey | null>(null);
   // 주소로 바로 열기 — 권한 없는 숫자를 가리키면 목록만 연다
   useEffect(() => {
     if (!isKey(asked)) return;
@@ -46,7 +48,7 @@ export function MetricBasisButton() {
       <button type="button" className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[0.82rem] font-semibold text-ink-soft hover:bg-surface-muted" onClick={() => { setActive(null); setOpen(true); }} data-testid="basis-open">
         <ListTree size={15} aria-hidden /> 숫자 근거
       </button>
-      {open && <BasisDrawer keys={keys} active={active} onActive={setActive} onClose={close} />}
+      {open && <BasisDrawer keys={keys} active={active} onActive={setActive} onClose={close} finNote={keys.length < METRIC_KEYS.length} />}
     </>
   );
 }
@@ -54,7 +56,7 @@ export function MetricBasisButton() {
 /** 월별 실적 화면 — 고른 달의 매출·매출총이익과 받을 돈의 근거 (PASS 46, R-48). 화면 자체가 대표·관리자 전용 */
 export function MonthBasisButton({ month }: { month: string }) {
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState<MetricKey | null>(null);
+  const [active, setActive] = useState<BasisKey | null>(null);
   return (
     <>
       <button type="button" className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[0.84rem] font-semibold text-ink-soft hover:bg-surface-muted" onClick={() => { setActive(null); setOpen(true); }} data-testid="basis-open">
@@ -65,24 +67,40 @@ export function MonthBasisButton({ month }: { month: string }) {
   );
 }
 
-function BasisDrawer({ keys, month, active, onActive, onClose, intro }: { keys: MetricKey[]; month?: string; active: MetricKey | null; onActive: (k: MetricKey | null) => void; onClose: () => void; intro?: string }) {
+/** 사업화 실적 자료 — 기간 매출·최근 완료 3개월·매출총이익률의 근거 (PASS 51, D-167, R-48). 화면 자체가 대표·관리자 전용 */
+export function BusinessBasisButton({ period }: { period: ReportPeriod }) {
   const m = useModel();
-  const list = useMemo(() => keys.map((k) => buildMetricBasis(m, k, month)), [m, keys, month]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<BasisKey | null>(null);
+  const list = useMemo(() => (open ? buildBusinessBasis(m.snapshot, m.today, isLive, period) : []), [open, m.snapshot, m.today, period]);
+  return (
+    <>
+      <button type="button" className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[0.84rem] font-semibold text-ink-soft hover:bg-surface-muted" onClick={() => { setActive(null); setOpen(true); }} data-testid="basis-open">
+        <ListTree size={15} aria-hidden /> 숫자 근거
+      </button>
+      {open && <BasisDrawer list={list} fileSuffix={`_${period}`} active={active} onActive={setActive} onClose={() => setOpen(false)} intro="신청서에 옮겨 적는 매출·최근 3개월·이익률이 어떤 판매 행을 어떻게 센 값인지 보여 줍니다. 원본 행을 CSV로 받아 더하면 같은 숫자가 나옵니다(이익률은 매출총이익 합 ÷ 매출 합)." />}
+    </>
+  );
+}
+
+function BasisDrawer({ keys, list: given, month, fileSuffix, active, onActive, onClose, intro, finNote }: { keys?: MetricKey[]; list?: MetricBasis[]; month?: string; fileSuffix?: string; active: BasisKey | null; onActive: (k: BasisKey | null) => void; onClose: () => void; intro?: string; finNote?: boolean }) {
+  const m = useModel();
+  const list = useMemo(() => given ?? (keys ?? []).map((k) => buildMetricBasis(m, k, month)), [given, m, keys, month]);
   return (
     <Drawer open onClose={onClose} title="숫자 근거">
       <div data-testid="basis-drawer">
         <p className="text-[0.9rem] text-ink-soft">{intro ?? "대시보드의 핵심 숫자가 어떤 기록을 어떻게 센 값인지 보여 줍니다. 원본 행을 CSV로 받아 더하면 같은 숫자가 나옵니다."}</p>
         {!isLive && <p className="mt-2 rounded-lg px-3 py-2 text-[0.84rem] font-semibold" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO 데이터 — 시연용 예시이며 실제 실적이 아닙니다.</p>}
         <ul className="mt-4 space-y-2.5">
-          {list.map((b) => <BasisItem key={b.key} b={b} open={active === b.key} onToggle={() => onActive(active === b.key ? null : b.key)} today={m.today} month={month} />)}
+          {list.map((b) => <BasisItem key={b.key} b={b} open={active === b.key} onToggle={() => onActive(active === b.key ? null : b.key)} today={m.today} suffix={fileSuffix ?? (month && (b.key === "monthRevenue" || b.key === "grossProfit") && month !== m.today.slice(0, 7) ? `_${month}` : "")} />)}
         </ul>
-        {keys.length < METRIC_KEYS.length && <p className="mt-3 text-[0.82rem] text-ink-soft">매출·이익·받을 돈의 근거는 대표·관리자만 볼 수 있습니다.</p>}
+        {finNote && <p className="mt-3 text-[0.82rem] text-ink-soft">매출·이익·받을 돈의 근거는 대표·관리자만 볼 수 있습니다.</p>}
       </div>
     </Drawer>
   );
 }
 
-function BasisItem({ b, open, onToggle, today, month }: { b: MetricBasis; open: boolean; onToggle: () => void; today: string; month?: string }) {
+function BasisItem({ b, open, onToggle, today, suffix }: { b: MetricBasis; open: boolean; onToggle: () => void; today: string; suffix: string }) {
   const panel = `basis-panel-${b.key}`;
   return (
     <li className="rounded-xl border" style={{ borderColor: "var(--border)" }} data-testid={`basis-${b.key}`} data-value={b.value}>
@@ -127,7 +145,7 @@ function BasisItem({ b, open, onToggle, today, month }: { b: MetricBasis; open: 
             )}
           </dl>
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-secondary !min-h-[40px] text-[0.86rem]" disabled={b.rows.length === 0} onClick={() => { downloadCSV(`miryeo_basis_${FILE[b.key]}${month && (b.key === "monthRevenue" || b.key === "grossProfit") && month !== today.slice(0, 7) ? `_${month}` : ""}_${today}${isLive ? "" : "_DEMO"}.csv`, b.rows); toast(`${b.rowLabel}을 받았습니다`); }} data-testid="basis-csv">
+            <button type="button" className="btn-secondary !min-h-[40px] text-[0.86rem]" disabled={b.rows.length === 0} onClick={() => { downloadCSV(`miryeo_basis_${FILE[b.key]}${suffix}_${today}${isLive ? "" : "_DEMO"}.csv`, b.rows); toast(`${b.rowLabel}을 받았습니다`); }} data-testid="basis-csv">
               <Download size={15} aria-hidden /> 원본 행 CSV <span className="tabular font-normal text-ink-soft">{b.rowLabel}</span>
             </button>
             <button type="button" className="btn-ghost !min-h-[40px] text-[0.86rem]" onClick={async () => { const ok = await copyText(basisText(b, { demo: !isLive })); toast(ok ? "근거 글을 복사했습니다" : "복사하지 못했습니다", ok ? "success" : "error"); }} data-testid="basis-copy">

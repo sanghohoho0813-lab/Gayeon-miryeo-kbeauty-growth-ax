@@ -63,14 +63,19 @@ export interface BusinessReport {
 
 const share = (v: number, total: number) => (total > 0 ? v / total : 0);
 
-export function buildBusinessReport(s0: DataSnapshot, today: string, live: boolean, period: ReportPeriod = "last12"): BusinessReport {
-  const { end, n, label: periodLabel } = periodRange(period, today);
-  // Live는 실데이터 범위만 (Demo 표시 상품·시드 판매 제외). Demo는 그대로 두고 화면에 '제출 불가' 표시.
+/** 사업화 자료가 세는 범위 — Live는 실데이터만 (Demo 표시 상품·시드 판매 제외). Demo는 그대로 두고 화면에 '제출 불가' 표시.
+    숫자 근거(business-basis.ts)도 같은 범위로 원본 행을 뽑는다 (PASS 51, D-167) */
+export function businessScope(s0: DataSnapshot, live: boolean): DataSnapshot {
+  if (!live) return s0;
   const real = realScope(s0);
   const demoIds = new Set(s0.products.filter((p) => p.isDemo).map((p) => p.id));
-  const s: DataSnapshot = live
-    ? { ...s0, products: real.products, sales: s0.sales.filter((x) => x.source !== "seed" && !demoIds.has(x.productId)), proofEvents: real.proofs, customerEvents: s0.customerEvents.filter((e) => e.origin !== "seed") }
-    : s0;
+  return { ...s0, products: real.products, sales: s0.sales.filter((x) => x.source !== "seed" && !demoIds.has(x.productId)), proofEvents: real.proofs, customerEvents: s0.customerEvents.filter((e) => e.origin !== "seed") };
+}
+
+export function buildBusinessReport(s0: DataSnapshot, today: string, live: boolean, period: ReportPeriod = "last12"): BusinessReport {
+  const { end, n, label: periodLabel } = periodRange(period, today);
+  const demoIds = new Set(s0.products.filter((p) => p.isDemo).map((p) => p.id));
+  const s = businessScope(s0, live);
   const months = recentMonths(end, n);
   const from = `${months[0]}-01`;
   const to = end;

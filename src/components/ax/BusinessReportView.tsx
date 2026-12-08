@@ -11,6 +11,7 @@ import { BASELINE_SOURCE_LABEL, formatKpiValue } from "@/lib/evidence";
 import { downloadCSV } from "@/lib/export";
 import { useState, useEffect } from "react";
 import { buildBusinessReport, businessReportRows, REPORT_PERIODS, type ReportPeriod, type Share } from "@/lib/business-report";
+import { BusinessBasisButton } from "./MetricBasis";
 
 /* 사업화 실적 자료 — 정책자금·보증·벤처 신청서에 첨부할 '시스템 기록 근거'. 인쇄·PDF·CSV.
    평가 문장·전망·회사 소개는 쓰지 않는다 (신청서 본문은 대표가 작성). */
@@ -108,6 +109,7 @@ export function BusinessReportView() {
         ) : (
           <>
             <Section n={1} title="매출 추이">
+              <div className="-mt-2 mb-1 flex justify-end" data-print="hide"><BusinessBasisButton period={period} /></div>
               <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
                 <Stat label={`기간 매출 (${r.coverage.monthsWithSales}개월 판매)`} money={r.sales.total} />
                 <Stat label="판매 수량" value={`${r.sales.units.toLocaleString()}개`} />

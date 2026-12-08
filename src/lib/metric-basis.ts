@@ -11,13 +11,15 @@ import { AGING_BUCKETS, AGING_LABEL, agingOf, outstanding, overdueDays, SETTLEME
    정의 문장은 PASS 43(D-154 · D-155)에서 맞춘 기준 그대로 쓴다. 기준을 바꾸면 여기 문장도 함께 바꾼다. */
 
 export type MetricKey = "revenue28" | "b2bExport" | "monthRevenue" | "grossProfit" | "receivables" | "stockRisk";
+/** 근거를 보이는 숫자 — 대시보드·월별 실적(MetricKey) + 사업화 실적 자료 (PASS 51, D-167) */
+export type BasisKey = MetricKey | "bizTotal" | "bizRecent3" | "bizMargin";
 /** 재무 권한(view_financials)이 있어야 보는 숫자 */
 export const FINANCIAL_METRICS: MetricKey[] = ["revenue28", "b2bExport", "monthRevenue", "grossProfit", "receivables"];
 export const METRIC_KEYS: MetricKey[] = ["revenue28", "b2bExport", "monthRevenue", "grossProfit", "receivables", "stockRisk"];
 
 export interface MetricPart { label: string; valueText: string; share: number | null }
 export interface MetricBasis {
-  key: MetricKey;
+  key: BasisKey;
   /** 화면에 쓰인 이름 그대로 */
   title: string;
   value: number;
