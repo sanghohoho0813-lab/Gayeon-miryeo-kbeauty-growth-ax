@@ -20,6 +20,7 @@ import { formatKRW, formatPct } from "@/lib/analytics";
 import { daysBetween, formatDateKR } from "@/lib/date";
 import { can } from "@/lib/permissions";
 import { isLive } from "@/lib/config";
+import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones } from "@/lib/evidence-pack";
 import { useNarrow } from "@/lib/use-narrow";
 import { actionCounts, productMovers, slidesFor, STATUS_ORDER, stockWatch, weeklySales, type SlideDef } from "@/lib/present";
 
@@ -510,6 +511,12 @@ function Execution() {
   const recentDone = m.actions.filter((a) => a.status === "DONE").map((a) => ({ a, at: doneAt(a, m.snapshot) })).sort((x, y) => (y.at ?? "").localeCompare(x.at ?? "")).slice(0, 3);
   const pilot = m.snapshot.org.pilotStartedOn;
   const week = pilot ? Math.max(0, Math.floor(daysBetween(pilot, m.today) / 7)) : null;
+  // 12주 계획 판정 · 대표 외 완료 (PASS 50, D-166) — 실증 화면·Evidence Pack과 같은 계산
+  const pack = useMemo(() => buildEvidencePack(m.snapshot, m.today, isLive), [m.snapshot, m.today]);
+  const stages = useMemo(() => pilotMilestones(m.snapshot, pack, m.today), [m.snapshot, pack, m.today]);
+  const stage = week == null ? null : stages[week === 0 ? 0 : week <= 4 ? 1 : week <= 8 ? 2 : 3];
+  const missedStages = stages.filter((x) => x.state === "missed").length;
+  const deleg = pack.delegation;
   const colors: Record<string, string> = { NEW: "var(--chart-5)", REVIEWED: "var(--chart-2)", IN_PROGRESS: "var(--chart-1)", DONE: "var(--success)", DISMISSED: "var(--border)" };
   return (
     <div className="grid gap-[0.7em] @3xl:grid-cols-2">
@@ -525,10 +532,10 @@ function Execution() {
       <div className="grid grid-cols-3 gap-[0.6em] @3xl:col-span-2">
         <Stat label="Proof Event" value={`${proofs.length}건`} sub={`결과 확정 ${proofs.filter((p) => p.status === "RESULT_CONFIRMED").length} · 측정중 ${proofs.filter((p) => p.status === "RECORDED").length}`} />
         <Stat label="Money KPI 기준값" value={`${locked} / 3`} sub={locked < 3 ? "잠그기 전 개선률 없음" : "잠금 완료"} tone={locked < 3 ? "var(--warning)" : undefined} />
-        <Stat label="12주 실증" value={week == null ? "시작 전" : week > 12 ? "완료" : `Week ${week}`} sub={m.snapshot.org.axOwnerName ? `책임자 ${m.snapshot.org.axOwnerName}` : "AX OWNER 미지정"} />
+        <Stat label="12주 실증" value={week == null ? "시작 전" : week > 12 ? "완료" : `Week ${week}`} sub={<span data-testid="present-stage">{stage ? `${stage.title} 판정 ${MILESTONE_STATE_LABEL[stage.state]}${missedStages ? ` · 미충족 ${missedStages}` : ""}` : m.snapshot.org.axOwnerName ? `책임자 ${m.snapshot.org.axOwnerName}` : "AX OWNER 미지정"}</span>} />
       </div>
       <div className="rounded-[0.7em] border p-[0.8em] @3xl:col-span-2" style={{ borderColor: "var(--border)" }}>
-        <div className="text-[0.78em] font-semibold text-ink-soft">최근 완료한 Action</div>
+        <div className="flex items-baseline justify-between gap-[0.6em] text-[0.78em] font-semibold text-ink-soft"><span>최근 완료한 Action</span>{deleg.othersKnown > 0 && <span className="tabular" data-testid="present-delegation">완료 {deleg.othersKnown}건 중 대표 외 {Math.round((deleg.othersShare ?? 0) * 100)}%</span>}</div>
         {recentDone.length === 0 ? <p className="mt-[0.4em] text-[0.8em] text-ink-soft">아직 완료한 Action이 없습니다</p> : (
           <ul className="mt-[0.4em] space-y-[0.3em] text-[0.86em]">
             {recentDone.map(({ a, at }) => <li key={a.id} className="flex justify-between gap-[0.6em]"><span className="min-w-0 truncate font-semibold">{a.title}</span><span className="tabular shrink-0 text-ink-soft">{at ? formatDateKR(at) : "-"}</span></li>)}

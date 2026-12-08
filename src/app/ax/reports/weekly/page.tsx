@@ -17,6 +17,7 @@ import { addDaysISO, daysBetween, formatDateKR, formatDateTimeKR } from "@/lib/d
 import { formatKRW } from "@/lib/analytics";
 import { formatChange, formatKpiValue, inDateRange, measureMoneyKpis, PROOF_TYPE_LABEL, weekRange } from "@/lib/evidence";
 import type { KpiSnapshot } from "@/lib/types";
+import { resolveActorRole } from "@/lib/evidence-pack";
 
 /* 주간 Evidence 리포트 — 시스템에 기록된 사실만 집계. 인쇄(PDF 저장)용 레이아웃. */
 
@@ -37,6 +38,10 @@ function Inner() {
   const ev = s.actionEvents.filter((e) => inWeek(e.createdAt));
   const approved = ev.filter((e) => e.toStatus === "IN_PROGRESS").length;
   const doneEvents = ev.filter((e) => e.toStatus === "DONE");
+  // 완료한 사람의 역할 (PASS 50, D-166) — Evidence Pack과 같은 규칙: 처리 당시 기록 → Demo 역할 이름 → 모름. 이름으로 짐작하지 않음
+  const doneRoles = doneEvents.map((e) => resolveActorRole(e.actorName, e.actorRole, null, isLive).role);
+  const doneOthers = doneRoles.filter((x) => x === "ADMIN" || x === "STAFF").length;
+  const doneUnknown = doneRoles.filter((x) => x == null).length;
   const dismissed = ev.filter((e) => e.toStatus === "DISMISSED").length;
   const doneActions = doneEvents.map((e) => s.actions.find((a) => a.id === e.growthActionId)).filter((a): a is NonNullable<typeof a> => !!a);
   const proofsCreated = s.proofEvents.filter((p) => inWeek(p.createdAt));
@@ -96,7 +101,7 @@ function Inner() {
           <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
             <Stat label="새 Action (RULE 감지)" value={created.length} />
             <Stat label="승인 · 실행 착수" value={approved} />
-            <Stat label="완료" value={doneEvents.length} />
+            <Stat label="완료" value={doneEvents.length} sub={doneEvents.length ? `대표 외 ${doneOthers}${doneUnknown ? ` · 역할 모름 ${doneUnknown}` : ""}` : undefined} testId="weekly-done" />
             <Stat label="보류·제외" value={dismissed} />
             <Stat label="Proof 기록" value={proofsCreated.length} />
             <Stat label="Proof 결과 확정" value={proofsConfirmed.length} />
@@ -202,11 +207,12 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   );
 }
 
-function Stat({ label, value }: { label: string; value: number | string }) {
+function Stat({ label, value, sub, testId }: { label: string; value: number | string; sub?: string; testId?: string }) {
   return (
-    <div className="rounded-xl bg-surface-muted px-3.5 py-3">
+    <div className="rounded-xl bg-surface-muted px-3.5 py-3" data-testid={testId}>
       <div className="text-[0.78rem] text-ink-soft">{label}</div>
       <div className="tabular mt-0.5 text-[1.3rem] font-bold">{typeof value === "number" ? value.toLocaleString() : value}</div>
+      {sub && <div className="tabular mt-0.5 text-[0.76rem] text-ink-soft" data-testid={testId ? `${testId}-sub` : undefined}>{sub}</div>}
     </div>
   );
 }

@@ -44,7 +44,10 @@ const run = (s, today) => { const pk = P.buildEvidencePack(s, today, false); ret
   check("Week 5~8 — 진행 중 · 잠근 KPI(COST·REVENUE)의 실측값 없음", m.W5_8.state === "open" && /실측값 없음/.test(m.W5_8.detail), JSON.stringify(m.W5_8));
   check("Week 9~12 — 예정", m.W9_12.state === "upcoming");
   const m2 = run(base({ proofEvents: [proof("p1", "2026-09-10")] }), "2026-11-20"); // Week 10, 확정 없음, 기준값 없음
-  check("확정 없이 Week 4 지남 → 미충족 · Week 5~8 '잠근 Baseline 없음' 미충족 · Week 9~12 진행 중", m2.W1_4.state === "missed" && m2.W5_8.state === "missed" && /잠근 Baseline 없음/.test(m2.W5_8.detail) && m2.W9_12.state === "open");
+  check("확정 없이 Week 4 지남 → 미충족 · Week 5~8 '잠근 Baseline 없음' 미충족 · Week 9~12 진행 중", m2.W1_4.state === "missed" && m2.W5_8.state === "missed" && /잠근 Baseline 없음/.test(m2.W5_8.detail) && m2.W9_12.state === "open" && !/지금 기록으로는/.test(m2.W9_12.detail));
+  // Week 10에 기준을 이미 채움 → 12주가 끝날 때까지는 '진행 중'(충족이라 하지 않음) · 글로 알림
+  const w10 = run(base({ baselines: [bl("SCALE", "2026-09-08", 1, "건/주")], proofEvents: [proof("p1", "2026-09-10", "2026-09-12")], actionEvents: [done("d1", "2026-11-12")] }), "2026-11-20");
+  check("Week 10 · 기준 채움 → 아직 '진행 중' + '지금 기록으로는 기준 충족'", w10.W9_12.state === "open" && /^지금 기록으로는 기준 충족 · 결과 확정 Proof 1건 · Baseline 대비 변화를 보인 KPI 1개/.test(w10.W9_12.detail), JSON.stringify(w10.W9_12));
   const m3 = run(base({ proofEvents: [proof("p1", "2026-09-10")] }), "2026-12-20"); // 12주 지남
   check("12주 지나도 Proof 확정·변화 없으면 Week 9~12 미충족", m3.W9_12.state === "missed");
   const early = run(base({ proofEvents: [proof("p1", "2026-09-08", "2026-09-09")] }), "2026-09-10"); // Week 0에 확정

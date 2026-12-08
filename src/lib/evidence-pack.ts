@@ -374,14 +374,15 @@ export function pilotMilestones(s: DataSnapshot, pack: EvidencePack, today: stri
     W0: { met: w0Met, on: w0On, detail: `Baseline ${lockedNow}/3 잠금${s.org.axOwnerName?.trim() ? "" : " · AX OWNER 미지정"}` },
     W1_4: { met: confirmedOn.length > 0, on: confirmedOn[0] ?? null, detail: `결과 확정 Proof ${confirmedOn.length}건 · Proof 기록 ${inPilot.length}건` },
     W5_8: { met: !!w58, on: w58?.on ?? null, detail: w58 ? `${w58.label}부터 ${w58.keys.join("·")} 실측 — 기준값과 비교` : lockedNow === 0 ? "잠근 Baseline 없음 — 비교할 수 없음" : "Week 5부터 잠근 KPI의 실측값 없음" },
-    W9_12: { met: w912Met, on: null, detail: `결과 확정 Proof ${pack.proofCounts.confirmed}건 · Baseline 대비 변화를 보인 KPI ${delta}개` },
+    W9_12: { met: w912Met, on: null, detail: `${w912Met && cur != null && cur >= 9 && cur <= PACK_WEEKS ? "지금 기록으로는 기준 충족 · " : ""}결과 확정 Proof ${pack.proofCounts.confirmed}건 · Baseline 대비 변화를 보인 KPI ${delta}개` },
   };
   return STAGES.map((st) => {
     const f = facts[st.key];
     const endOn = start ? addDaysISO(start, 7 * st.to + 6) : null;
     let state: MilestoneState;
     if (!start || cur == null) state = "unpiloted";
-    else if (st.key === "W9_12") state = cur < st.from ? "upcoming" : f.met ? "met" : cur > st.to ? "missed" : "open";
+    // Week 9~12는 12주가 끝나야 판정 — 그 전에는 진행 중(지금 기록으로 기준을 채웠는지는 글로)
+    else if (st.key === "W9_12") state = cur < st.from ? "upcoming" : cur <= st.to ? "open" : f.met ? "met" : "missed";
     else if (f.met && f.on && f.on <= endOn!) state = "met";
     else if (cur < st.from) state = "upcoming";
     else if (f.met) state = "late";
