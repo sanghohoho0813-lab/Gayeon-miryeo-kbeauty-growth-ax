@@ -341,6 +341,8 @@ export interface PilotMilestone {
   metOn: string | null;
   /** 이 단계가 끝나는 날 (Pilot 시작일이 없으면 null) */
   endOn: string | null;
+  /** 아직 못 채운 단계(진행 중·미충족)의 다음 할 일 — 기록으로 정해지는 것만 (PASS 54, D-170) */
+  next: { label: string; href: string } | null;
 }
 const STAGES: { key: PilotMilestone["key"]; title: string; from: number; to: number; criterion: string }[] = [
   { key: "W0", title: "Week 0", from: 0, to: 0, criterion: "3개 KPI에 Baseline 값 기록" },
@@ -368,6 +370,9 @@ export function pilotMilestones(s: DataSnapshot, pack: EvidencePack, today: stri
     if (keys.length) { w58 = { on: w.to, label: w.label, keys }; break; }
   }
   const delta = pack.kpis.filter((k) => k.change).length;
+  const pendingProofs = inPilot.filter((p) => p.status === "RECORDED").length;
+  const LOCK = { label: `Baseline 잠그기 (${lockedNow}/3)`, href: "/ax/reports#baseline" };
+  const CONFIRM = pendingProofs ? { label: `측정중 Proof 확정 (${pendingProofs}건)`, href: "/ax/reports#proofs" } : { label: "Action 처리하고 결과 기록", href: "/ax/growth" };
   const w912Met = pack.proofCounts.confirmed >= 1 && delta >= 1;
 
   const facts: Record<PilotMilestone["key"], { met: boolean; on: string | null; detail: string }> = {
@@ -387,7 +392,15 @@ export function pilotMilestones(s: DataSnapshot, pack: EvidencePack, today: stri
     else if (cur < st.from) state = "upcoming";
     else if (f.met) state = "late";
     else state = cur > st.to || today > endOn! ? "missed" : "open";
-    return { key: st.key, title: st.title, criterion: st.criterion, state, detail: f.detail, metOn: f.on, endOn };
+    // 다음 할 일 — 진행 중·미충족만. 무엇이 모자란지에 따라
+    let next: PilotMilestone["next"] = null;
+    if (state === "open" || state === "missed") {
+      if (st.key === "W0") next = LOCK;
+      else if (st.key === "W1_4") next = CONFIRM;
+      else if (st.key === "W5_8") next = lockedNow === 0 ? LOCK : { label: "Action 승인·완료로 실측값 쌓기", href: "/ax/growth" };
+      else next = pack.proofCounts.confirmed === 0 ? CONFIRM : delta === 0 ? (lockedNow < 3 ? LOCK : { label: "Action 승인·완료로 실측값 쌓기", href: "/ax/growth" }) : { label: "12주 Evidence Pack 보기", href: "/ax/reports/pack" };
+    }
+    return { key: st.key, title: st.title, criterion: st.criterion, state, detail: f.detail, metOn: f.on, endOn, next };
   });
 }
 

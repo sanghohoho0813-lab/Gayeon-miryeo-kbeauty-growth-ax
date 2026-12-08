@@ -1,10 +1,11 @@
-# QA_REPORT — MIRYEO K-Beauty Growth AX (PASS 53)
+# QA_REPORT — MIRYEO K-Beauty Growth AX (PASS 54)
 
-DATE: 2026-12-08 · Next.js 16.4.6 · MODE TESTED: DEMO (PASS 35~53 — Live E2E 미실행, 아래 참고) · PASS 38은 Live 빌드 컴파일·묶음 구성까지 확인 · BROWSER: Chromium (Playwright)
+DATE: 2026-12-08 · Next.js 16.4.6 · MODE TESTED: DEMO (PASS 35~54 — Live E2E 미실행, 아래 참고) · PASS 38은 Live 빌드 컴파일·묶음 구성까지 확인 · BROWSER: Chromium (Playwright)
 
 ## 1. Release Gate
 | 항목 | 결과 |
 |---|---|
+| **PASS 54 12주 판정 다음 할 일 (D-170)** — `qa/unit49` +4 · `qa/pass49` +2(두 화면 폭) · `npm run qa`: 31종 2,006건 통과·실패 0 · Live 빌드 컴파일 · typecheck · build | **PASS** (Live E2E 미실행) |
 | **PASS 53 보고 모드 숫자 근거 (D-169)** — 새 `qa/pass53`(두 화면 폭 × 두 슬라이드 → 대시보드 서랍 · 닫기 · 직원) · `npm run qa`: 31종 2,000건 통과·실패 0 · Live 빌드 컴파일 · typecheck · build | **PASS** (Live E2E 미실행) |
 | **PASS 52 현장확인 예상 질문 · 처리 참여 CSV (D-168)** — 새 `qa/pass52` 14(답 = Evidence Pack 계산 · CSV = 표 · 390) · `npm run qa`: 29종 1,967건 통과·실패 0 + qa/pass52 14/14(같은 빌드에서 따로 · Live 빌드 컴파일 · typecheck · build | **PASS** (Live E2E 미실행) |
 | **PASS 51 사업화 실적 자료 숫자 근거 (D-167)** — 새 `qa/unit51` 32 · 새 `qa/pass51`(근거 값 = 자료 칸 · CSV 합 = 값 · 이익률 = CSV 비 · 기간 2가지 · 두 화면 폭 · axe) · `npm run qa`: 29종 1,967건 통과·실패 0 · Live 빌드 컴파일 · typecheck · build | **PASS** (Live E2E 미실행) |

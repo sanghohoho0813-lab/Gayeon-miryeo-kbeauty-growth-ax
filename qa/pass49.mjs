@@ -49,6 +49,8 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   const got = Object.fromEntries(await p.locator('[data-testid^="milestone-"]').evaluateAll((els) => els.map((e) => [e.getAttribute("data-testid").slice(10), e.getAttribute("data-state")])));
   check(`${w} 판정 — Week 0 미충족 · Week 1~4 충족 · Week 5~8 충족 · Week 9~12 예정`, JSON.stringify(got) === JSON.stringify(EXPECT), JSON.stringify(got));
   const w0 = await p.locator('[data-testid="milestone-W0"]').innerText(), w58 = await p.locator('[data-testid="milestone-W5_8"]').innerText();
+  const nexts = await p.locator('[data-testid^="next-step-"]').evaluateAll((els) => els.map((e) => [e.getAttribute("data-testid"), e.textContent.trim(), e.getAttribute("href")]));
+  check(`${w} 다음 할 일 (PASS 54) — 미충족 Week 0에만 'Baseline 잠그기 (2/3)' → 기준값`, nexts.length === 1 && nexts[0][0] === "next-step-W0" && nexts[0][1] === "Baseline 잠그기 (2/3)" && nexts[0][2] === "/ax/reports#baseline", JSON.stringify(nexts));
   check(`${w} 판정 글 — 기준·기록`, /3개 KPI에 Baseline 값 기록/.test(w0) && /미충족/.test(w0) && /Baseline 2\/3 잠금/.test(w0) && /Week 5부터 [A-Z·]*COST[A-Z·]* 실측/.test(w58), `${w0} | ${w58}`.replace(/\s+/g, " "));
   if (w === 1440) {
     const card = p.locator('[data-testid="evidence-status"]');

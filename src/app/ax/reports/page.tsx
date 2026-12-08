@@ -102,6 +102,7 @@ export default function ReportsPage() {
                   <span className="mt-1.5 block text-[0.78rem] leading-snug" data-testid={`milestone-${milestones[i].key}`} data-state={milestones[i].state}>
                     <span className="font-semibold text-ink-soft">판정</span> {milestones[i].criterion}
                     <span className="mt-1 flex flex-wrap items-center gap-1.5"><StatusBadge tone={MILESTONE_TONE[milestones[i].state]}>{MILESTONE_STATE_LABEL[milestones[i].state]}</StatusBadge><span className="tabular text-ink-soft">{milestones[i].detail}{milestones[i].metOn && milestones[i].state !== "upcoming" ? ` · ${formatDateKR(milestones[i].metOn)}` : ""}</span></span>
+                    {milestones[i].next && <Link href={milestones[i].next!.href} className="mt-0.5 inline-flex min-h-[32px] items-center gap-1 font-semibold" style={{ color: "var(--primary)" }} data-testid={`next-step-${milestones[i].key}`}>{milestones[i].next!.label} <ArrowRight size={13} aria-hidden /></Link>}
                   </span>
                 </span>
               </li>
