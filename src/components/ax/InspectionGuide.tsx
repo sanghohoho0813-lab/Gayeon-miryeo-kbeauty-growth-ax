@@ -38,6 +38,7 @@ export function InspectionGuide() {
 
   const qa: { q: string; a: string; company?: boolean }[] = [
     { q: "AI는 어떤 방식으로 판단합니까?", a: `규칙(RULE)과 통계로 판단하며, 각 화면에 판단 방식을 표시합니다. 고객사 전용 AI 모델을 학습시키지 않습니다. 대표 브리핑 문장화(Claude)는 ${AI_BRIEFING_UI ? "켜져 있고, 기록에 없는 숫자가 나오면 자동으로 버립니다" : "선택 기능으로 현재 꺼져 있습니다"}.` },
+    { q: "화면의 숫자는 어떻게 계산한 것입니까?", a: "대시보드의 '숫자 근거'에서 매출·이익·받을 돈·재고 위험마다 정의·기간·구성을 보여 주고, 그 숫자를 만든 원본 행을 CSV로 내려받을 수 있습니다. 내려받은 행을 더하면 화면의 숫자와 같습니다." },
     { q: "실제로 업무에 쓰고 있습니까?", a: `판매 기록 ${s.sales.length.toLocaleString()}행${firstSale ? `(${formatDateKR(firstSale)}부터)` : ""}, 최근 판매 기록 ${k.lastSaleDate ? formatDateKR(k.lastSaleDate) : "없음"}, Action 완료 ${done}건과 처리 이력, 주간 리포트로 보여줍니다.${isLive ? "" : " (현재 DEMO 데이터 — 실제 사용 근거로 제시 불가)"}` },
     { q: "도입 효과가 있습니까?", a: improved.length ? improved.map((x) => `${x.name}: Baseline ${formatKpiValue(x.baseline!.value, x.unit)} → 현재 ${formatKpiValue(x.current, x.unit)} (${formatChange(x.change!, x.unit)}, ${x.sampleLabel})`).join(" / ") : "도입 전 기준값(Baseline)이 잠기지 않았거나 측정값이 없어 개선률을 제시할 수 없습니다. 실증·Evidence에서 Baseline을 먼저 잠그세요." },
     { q: "고객 개인정보는 어떻게 관리합니까?", a: `회원가입 시 필수·선택 동의를 분리하고 동의 시각·버전을 저장합니다(${PRIVACY_POLICY_URL ? "처리방침 연결됨" : isLive ? "처리방침 미설정 — 가입 닫힘" : "DEMO — 처리방침 미연결"}). 직원 계정은 고객 개인정보를 볼 수 없고, 탈퇴 시 계정·구매기록을 삭제합니다. 비회원 추천은 익명으로 기록합니다.` },

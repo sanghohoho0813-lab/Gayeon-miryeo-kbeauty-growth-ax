@@ -15,12 +15,14 @@ PASS 35부터는 다시 만든 검수를 이 폴더에 두고, 회차마다 `pas
 | `pass40.mjs` | PASS 40 검수 — 화면 제목 · 본문으로 건너뛰기 · 제목 단계 · 랜드마크 · 초점 표시 (D-145) |
 | `stability.mjs` | 안정화 검수 (PASS 41·42, D-146 ~ D-152) — 빌드한 날과 다른 날(가짜 시계)에 열기 · 자정 넘김 · 차트·화면 묶음 실패 · 손상된 저장값 · 같은 순간 두 번 누름 · 새 버전 알림 · 이 브라우저의 오류 기록 |
 | `run-all.mjs` | 전체 검수 한 번에 (`npm run qa`) — 단위 → 브라우저 검수(동시에 2개) → 성능(혼자). 결과 표와 실패한 줄을 보여 준다 |
+| `pass44.mjs` | PASS 44 검수 — 숫자 근거: 근거의 값 = 대시보드 카드의 글 · 내려받은 CSV 합 = 값 · 주소로 바로 열기 · 권한 · 390 · axe (D-159) |
 | `numbers.mjs` | 숫자 대조 (PASS 43, D-154 ~ D-156) — 자료를 바꿔 가며(채널 끄기·막 팔리기 시작한 상품·판매 없는 상품·입력 지연·미래 날짜·이번 달 입력 전) 화면 사이 같은 숫자·라벨대로 센 값인지 |
 | `load-ts.mjs` | 단위 검수용 — `src/lib`의 순수 계산 모듈을 그 자리에서 옮겨 불러온다 (가져오기 경로를 따라감) |
 | `perf.mjs` | 첫 화면 성능 — 화면별 첫 로드 JS 크기·차트·Supabase 포함 여부·기준선, 휴대폰 조건 FCP·LCP·CLS·TBT (PASS 38, D-139 ~ D-141). `PERF_ONLY=size`면 크기만 |
 | `unit35.mjs` | 단위 — 생산 일정 협의 요청 글 계산 (`src/lib/production-request.ts`, 브라우저 불필요) |
 | `unit37.mjs` | 단위 — 지난 확인 이후 비교 (`src/lib/since-last.ts`, 브라우저 불필요) |
 | `unit39.mjs` | 단위 — Demo 실데이터 백업 상태 (`src/lib/backup-status.ts`, 브라우저 불필요) |
+| `unit44.mjs` | 단위 — 숫자 근거(`metric-basis.ts`): 근거 값 = 화면 값 = 원본 행 합을 여러 자료로 (PASS 44, D-159) |
 | `unit43.mjs` | 단위 — 핵심 계산을 손으로 계산한 기댓값과 대조: 성장률·신규·판매속도·재고 상태·추천 생산량·채널·KPI·월별·월 목표·사업화 자료·사후 성과·파일 값 읽기·나눠 받기 (PASS 43, D-154 ~ D-158) |
 | `unit41.mjs` | 단위 — 다음 자정까지(`date.ts`) · 묶음 오류 판별·한 번만 새로고침(`chunk-error.ts`) · 고객 저장값 정리(`beauty-store.ts`) · 새 버전 판별(`build-version.ts`) · 오류 기록(`error-log.ts`) |
 
@@ -37,6 +39,7 @@ node qa/unit37.mjs
 node qa/unit39.mjs
 node qa/unit41.mjs
 node qa/unit43.mjs
+node qa/unit44.mjs
 node qa/sweep.mjs
 AXE_PATH=… node qa/a11y.mjs
 AXE_PATH=… node qa/pass35.mjs
@@ -46,6 +49,7 @@ AXE_PATH=… node qa/pass39.mjs
 AXE_PATH=… node qa/pass40.mjs
 AXE_PATH=… node qa/stability.mjs
 node qa/numbers.mjs
+AXE_PATH=… node qa/pass44.mjs
 node qa/perf.mjs
 ```
 - 계산식·기간·라벨을 고치면 `unit43`과 `numbers`를 함께 돌린다. 시연 자료는 12개월이 꽉 차 있어, 새 상품·첫 몇 주·입력 지연에서만 나오는 결함은 시연 화면으로는 안 보인다(D-154).

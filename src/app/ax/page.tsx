@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { MetricBasisButton } from "@/components/ax/MetricBasis";
+import { useEffect, useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, Banknote, ChevronRight, Globe2, Heart, Lightbulb, ListChecks, Tags, Users } from "lucide-react";
 import { PageHeader } from "@/components/ax/PageHeader";
@@ -80,7 +81,7 @@ export default function DashboardPage() {
       <section aria-label="핵심 숫자" className="ax-card p-2 @md:p-2.5" data-tour="kpis">
         <div className="grid gap-y-1 @5xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] @5xl:divide-x" style={{ borderColor: "var(--border)" }}>
         <div className="min-w-0">
-        <div className="px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft">최근 4주<span className="font-semibold @md:hidden"> · 증감은 이전 4주 대비</span></div>
+        <div className="flex items-center justify-between gap-2 px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft"><span>최근 4주<span className="font-semibold @md:hidden"> · 증감은 이전 4주 대비</span></span><Suspense fallback={null}><MetricBasisButton /></Suspense></div>
         <div className="grid grid-cols-2 @3xl:grid-cols-4">
           {fin ? (
             <KpiCard bare label="매출" value={kpis.revenue28} format={formatKRW} icon={<Banknote />} iconTone="#3B82F6" sub={kpis.revenueGrowth == null && kpis.revenue28 > 0 ? "이전 4주 비교는 판매 기록 8주부터" : undefined} trend={kpis.revenueGrowth} trendLabel="이전 4주 대비" href="/ax/channels" spark={{ data: spark.revenue, label: sparkLabel("매출", spark.revenue) }} />
