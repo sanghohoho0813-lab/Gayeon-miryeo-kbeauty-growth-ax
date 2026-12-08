@@ -1,8 +1,8 @@
 # PROJECT_STATE — MIRYEO K-Beauty Growth AX
 
-LAST UPDATED: 2026-12-08 (PASS 48 처리 당시 역할 · 대표 외 처리 비율 — PASS 45~47 12주 Evidence Pack 위에)
+LAST UPDATED: 2026-12-08 (PASS 49 12주 계획 판정 · PASS 48 처리 당시 역할 — PASS 45~47 12주 Evidence Pack 위에)
 DELIVERY STAGE: 계약 제11조 2단계 개발 완료(1차 보고·5영업일 확인 대기) + **3단계 일부 개발 착수**(사용자 지시 2026-10-09: "3단계도 일부 개발, Supabase는 나중에 연동")
-CURRENT PASS: 45~48 — **3시간 자율 범위**(사용자 요청 2026-12-08: "최종목표 참고해서 범위 알아서"). 최종목표(PROJECT_SPEC §1: Action 결과가 KPI·Evidence로 축적)의 마지막 산출물인 12주 Evidence Pack(D-160), 남은 제안 R-46·R-47·R-48 일부(D-161), 검수 중 찾은 한국 날짜 결함(D-162), Live 12주 고객 행동(D-163), 처리 당시 역할과 대표 외 처리 비율(D-164, R-49).
+CURRENT PASS: 45~49 — **3시간 자율 범위**(사용자 요청 2026-12-08: "최종목표 참고해서 범위 알아서"). 최종목표(PROJECT_SPEC §1: Action 결과가 KPI·Evidence로 축적)의 마지막 산출물인 12주 Evidence Pack(D-160), 남은 제안 R-46·R-47·R-48 일부(D-161), 검수 중 찾은 한국 날짜 결함(D-162), Live 12주 고객 행동(D-163), 처리 당시 역할과 대표 외 처리 비율(D-164, R-49), 12주 계획 판정(D-165).
 
 ## 계약 별지 제1호 대조 (2026-09-30 기준)
 | No | 핵심모듈 | 구현 | 화면 |
@@ -46,7 +46,16 @@ CURRENT PASS: 45~48 — **3시간 자율 범위**(사용자 요청 2026-12-08: "
 - 2026-10-14 보완(사용자 요청, 2곳만): HERO에 작은 보조문구 "주식회사 가연인터내셔널 · AX Sprint II 심사용"(신청기업) → 프로젝트명 "MIRYEO K-Beauty Growth AX · PILOT" 위계, 데모 제목 아래 분석 방식 카드(현재 PILOT: 규칙·통계 기반 / 향후 고도화: 시계열·머신러닝) — 기존 칩 2개를 같은 내용의 2단 카드로 교체. 데모 수치·계산·섹션 내용 변경 없음
 - 수정 시: 샘플 수치를 바꾸면 원고 2절 표 + `qa-review` 기대값을 함께 바꾼다. `/ax` 기기 보기 틀은 `/review`에서 꺼짐(`DeviceView.tsx`)
 
-## PASS 48 변경 요약 (2026-12-08) — 처리 당시 역할 · 대표 외 처리 비율 (EVIDENCE_PLAN §4)
+## PASS 49 변경 요약 (2026-12-08) — 12주 계획 판정 (EVIDENCE_PLAN §2)
+| 항목 | 상태 |
+|---|---|
+| **12주 계획 판정** — 단계마다 계획 문서의 완료 판정을 기록으로: 충족·늦게 충족·진행 중·미충족·예정. 실증 화면 타임라인 + Evidence Pack §1 표. 기록하지 않는 목표('주 2회 사용')는 판정하지 않음 (D-165) | VERIFIED (qa/pass49: Week 5 기록 → Week 0 미충족·Week 1~4 충족·Week 5~8 충족·Week 9~12 예정, 두 화면 폭 · Pack 표 = 실증 화면 · axe / unit49 18) |
+| **Baseline 알림** — Pilot 중 Baseline 3개 미만이면 대표에게(Week 0 중 주의, 지나면 위험) (D-165) | VERIFIED (unit49 · qa/pass49: 대표에게 보임 · 직원·Pilot 미지정에는 없음) |
+| **실증 화면 '대표 개인의존도 감소'** — '측정중' 고정 글 → 대표 외 완료 비율(D-164 계산) (D-165) | VERIFIED (qa/pass49: 'Pilot 기간 완료 2건 중 관리자·직원 50%') |
+| 검수 | `npm run qa` 26종 1,893건 통과·실패 0 — unit49 18 · qa/pass49 21 · unit48 21 · qa/pass48 23 · unit45 35 · unit46 21 · unit47 12 · qa/pass45 30 · qa/pass46 22 · unit44 110 · qa/pass44 46 · unit43 77 · qa/numbers 28 · qa/stability 192 · qa/pass40 218 · qa/pass39 31 · qa/pass37 77 · qa/pass36 115 · qa/pass35 118 · qa/sweep 396 · qa/a11y 136 · qa/perf 48 · unit35 21 · unit37 19 · unit39 13 · unit41 45 · typecheck · build · Live 빌드 컴파일. Live E2E 미실행 |
+
+## PASS 48 변경 요약 (2026-12-08) — 처리 당시 역할 · 대표 외 처리 비율 (EVIDENCE_PLAN §4) (배포 완료)
+- 배포 확인 (2026-12-08, 커밋 a46cd28): 공개 주소 버전 c37b49040a = 내 빌드 · **공개 주소에 qa/pass48 23/23 · qa/pass45 30/30 통과** · migration 012는 Live DB에 아직 적용하지 않음(Live 미연결)
 | 항목 | 상태 |
 |---|---|
 | **migration 012** — `action_events/proof_events.actor_role`: 서버가 로그인 계정의 그 순간 역할로 채움, 앱이 보내지 않음·보내도 덮어씀·바꿀 수 없음. 없어도 앱 동작, 공개 전 점검 '주의' · 설치 파일(setup_all.sql)·SETUP 반영 (D-164) | 작성 · `node scripts/build-setup-sql.mjs --check` 통과. **SQL 검수(supabase/tests/80) 미실행 — 이 환경에서 로컬 Postgres를 띄울 수 없음. Live 미적용 (R-44)** |

@@ -7,6 +7,7 @@ import { checkDataQuality } from "./data-quality";
 import { measureOutcome, doneAt } from "./action-outcome";
 import { addDaysISO, daysBetween, formatDateKR, todayISO } from "./date";
 import { formatKRW } from "./analytics";
+import { activeBaseline, MONEY_KPIS } from "./evidence";
 
 /* 알림 센터 (PASS 13) — 화면마다 흩어진 '오늘 확인할 것'을 한 목록으로. 저장하지 않고 매번 데이터에서 계산한다
    (해결하면 저절로 사라짐 = 읽음 처리 불필요). 위험 → 주의 → 안내 순, 역할 권한은 메뉴와 같은 규칙.
@@ -71,6 +72,14 @@ export function buildNotifications(m: AxModel, role: Role, opts: { allowPractice
   if (can(role, "confirm_proof")) {
     const pending = s.proofEvents.filter((p) => p.status === "RECORDED");
     if (pending.length) out.push({ id: "proof", tone: "info", title: `결과 확정 대기 ${pending.length}건`, detail: "완료된 Action의 결과를 확인하고 확정하세요", href: "/ax/reports#proofs" });
+  }
+
+  // 8. 실증 Baseline (PASS 49, D-165) — Pilot이 시작됐는데 Money KPI 기준값이 3개가 안 됨. 12주 계획 Week 0 판정이고, 잠그기 전에는 변화를 계산하지 않는다
+  const pilot = s.org.pilotStartedOn;
+  if (pilot && can(role, "manage_org")) {
+    const wk = Math.floor(daysBetween(pilot, m.today) / 7);
+    const locked = MONEY_KPIS.filter((d) => activeBaseline(s.baselines, d.key)).length;
+    if (wk >= 0 && locked < MONEY_KPIS.length) out.push({ id: "pilot-baseline", tone: wk >= 1 ? "danger" : "warning", title: `실증 Baseline ${locked}/3 잠금${wk >= 1 ? " — Week 0 지남" : ""}`, detail: "잠그기 전에는 Baseline 대비 변화를 계산하지 않습니다 (12주 계획 Week 0 판정)", href: "/ax/reports#baseline" });
   }
 
   return out.sort((a, b) => ORDER[a.tone] - ORDER[b.tone]);

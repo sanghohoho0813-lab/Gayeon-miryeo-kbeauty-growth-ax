@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionOutcomeView } from "@/components/ax/ActionOutcomeView";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useBusy } from "@/lib/use-busy";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, ExternalLink, FileText, Lock, Plus, XCircle } from "lucide-react";
@@ -20,12 +20,14 @@ import { addDaysISO, daysBetween, formatDateKR, formatDateTimeKR } from "@/lib/d
 import { BaselineHistory, BaselineLockModal, BASELINE_SOURCE_LABEL } from "@/components/ax/BaselineLock";
 import { formatChange, formatKpiValue, lastDays, measureMoneyKpis, PROOF_TYPE_LABEL, type MoneyKpiMeasure } from "@/lib/evidence";
 import type { ProofEvent } from "@/lib/types";
+import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones, type MilestoneState } from "@/lib/evidence-pack";
 
 /* PASS 14: 화면 글자는 한글 우선 — 내부 상태 코드(BASELINE REQUIRED 등)는 괄호 속 보조로만 */
 type EvStatus = "기준값 필요" | "확인 필요" | "측정중" | "증거 축적중" | "결과 확정";
 const EV_TONE: Record<EvStatus, Tone> = { "기준값 필요": "warning", "확인 필요": "warning", 측정중: "info", "증거 축적중": "primary", "결과 확정": "success" };
 const KIND_LABEL = { COST: "비용 KPI", REVENUE: "매출 KPI", SCALE: "확장 KPI" } as const;
 
+const MILESTONE_TONE: Record<MilestoneState, Tone> = { met: "success", late: "info", open: "primary", missed: "danger", upcoming: "neutral", unpiloted: "neutral" };
 const PLAN = [
   { from: 0, to: 0, title: "Week 0", name: "기준값 잠금", desc: "실데이터 1~2종 입력 · KPI 측정방식 확정 · AX OWNER 지정" },
   { from: 1, to: 4, title: "Week 1~4", name: "도입 · 첫 증거", desc: "주 2회 이상 사용 · 첫 Proof Event 3건" },
@@ -45,6 +47,11 @@ export default function ReportsPage() {
   const pilotStart = m.snapshot.org.pilotStartedOn;
   const week = pilotStart ? Math.max(0, Math.floor(daysBetween(pilotStart, m.today) / 7)) : null;
 
+  // 12주 계획 판정 · 대표 외 처리 (PASS 49, D-165) — Evidence Pack과 같은 계산
+  const pack = useMemo(() => buildEvidencePack(m.snapshot, m.today, isLive), [m.snapshot, m.today]);
+  const milestones = useMemo(() => pilotMilestones(m.snapshot, pack, m.today), [m.snapshot, pack, m.today]);
+  const deleg = pack.delegation;
+
   const range = lastDays(28, m.today);
   const money = measureMoneyKpis(m.snapshot, range);
   const doneActions = m.actions.filter((a) => a.status === "DONE").length;
@@ -59,7 +66,7 @@ export default function ReportsPage() {
   const enterprise: [string, string, EvStatus][] = [
     ["표준화된 업무 흐름", "Action 5단계 + Proof Event 구조 운영", m.snapshot.actionEvents.length ? "증거 축적중" : "측정중"],
     ["자사 고객 데이터", "Finder 고민·관심 제품 — 자사 DB 축적", m.customer.liveCount ? "증거 축적중" : "측정중"],
-    ["대표 개인의존도 감소", "직원 처리 Action 비율 (역할별 이력)", "측정중"],
+    ["대표 개인의존도 감소", deleg.othersKnown ? `${pack.pilotStart ? "Pilot 기간" : "최근 13주"} 완료 ${deleg.othersKnown}건 중 관리자·직원 ${Math.round((deleg.othersShare ?? 0) * 100)}% (처리한 사람의 역할 기준 — Evidence Pack §5)` : "직원 처리 Action 비율 — 역할을 아는 완료 처리가 아직 없음", deleg.othersKnown ? "증거 축적중" : "측정중"],
     ["IP / 특허", "상태 미확인 — 사실 확인 전 표시하지 않음", "확인 필요"],
   ];
   const locked = money.filter((k) => k.baseline).length;
@@ -92,6 +99,10 @@ export default function ReportsPage() {
                   <span className="text-[0.78rem] font-semibold text-ink-soft">{p.title}</span>
                   <span className="block font-bold leading-snug" style={state === "current" ? { color: "var(--primary)" } : undefined}>{p.name}{state === "current" && <span className="sr-only"> (현재 단계)</span>}</span>
                   <span className="block text-[0.8rem] leading-snug text-ink-soft">{p.desc}</span>
+                  <span className="mt-1.5 block text-[0.78rem] leading-snug" data-testid={`milestone-${milestones[i].key}`} data-state={milestones[i].state}>
+                    <span className="font-semibold text-ink-soft">판정</span> {milestones[i].criterion}
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5"><StatusBadge tone={MILESTONE_TONE[milestones[i].state]}>{MILESTONE_STATE_LABEL[milestones[i].state]}</StatusBadge><span className="tabular text-ink-soft">{milestones[i].detail}{milestones[i].metOn && milestones[i].state !== "upcoming" ? ` · ${formatDateKR(milestones[i].metOn)}` : ""}</span></span>
+                  </span>
                 </span>
               </li>
             );

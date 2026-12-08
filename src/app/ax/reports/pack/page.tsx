@@ -11,7 +11,7 @@ import { membersApi } from "@/lib/members";
 import { DATA_SOURCE_LABEL, isLive } from "@/lib/config";
 import { formatDateKR, formatDateTimeKR } from "@/lib/date";
 import { formatChange, formatKpiValue } from "@/lib/evidence";
-import { buildEvidencePack, packEventsFrom, packProofsCsv, packWeeksCsv, withPackEvents, type DelegationSpan, type PackMember, type PackWeek } from "@/lib/evidence-pack";
+import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones, packEventsFrom, packProofsCsv, packWeeksCsv, withPackEvents, type DelegationSpan, type PackMember, type PackWeek } from "@/lib/evidence-pack";
 import type { CustomerEvent } from "@/lib/types";
 import { downloadCSV } from "@/lib/export";
 import type { KpiKey, ProofStatus } from "@/lib/types";
@@ -60,6 +60,7 @@ export default function EvidencePackPage() {
   }, [listMembers]);
   const p = useMemo(() => buildEvidencePack(snap, m.today, isLive, { members }), [snap, m.today, members]);
   const d = p.delegation;
+  const milestones = useMemo(() => pilotMilestones(snap, p, m.today), [snap, p, m.today]);
   const file = (kind: string) => `miryeo_evidence_pack_${kind}_${m.today}${isLive ? "" : "_DEMO"}.csv`;
   const pilotLine = p.pilotStart
     ? p.currentWeek != null && p.currentWeek < 0 ? `Pilot 시작 전 (시작 ${formatDateKR(p.pilotStart)})` : `Pilot ${formatDateKR(p.pilotStart)} ~ ${formatDateKR(p.endOn)} · 지금 ${p.currentWeek! > 12 ? "12주 완료" : `Week ${p.currentWeek}`}`
@@ -116,6 +117,14 @@ export default function EvidencePackPage() {
                 <Stat label={p.customers.loadedFrom ? `고객 행동 (${formatDateKR(p.customers.loadedFrom)}부터)` : "고객 행동"} value={p.customers.events} sub={`실제 발생 ${p.customers.liveEvents.toLocaleString()}`} />
                 <Stat label="Finder 완료 세션" value={p.customers.finderSessions} sub={`Passport 저장 ${p.customers.passportSessions}`} />
               </div>
+              <h3 className="mt-4 text-[0.95rem] font-bold">12주 계획 판정 <span className="text-[0.8rem] font-normal text-ink-soft">(EVIDENCE_PLAN의 완료 판정을 기록으로)</span></h3>
+              <div tabIndex={0} className="table-scroll mt-2" role="region" aria-label="12주 계획 판정">
+                <table className="w-full text-[0.86rem]" data-testid="pack-milestones">
+                  <thead><tr className="border-b text-left text-ink-soft" style={{ borderColor: "var(--border)" }}><th className="py-2 pr-3 font-semibold">단계</th><th className="py-2 pr-3 font-semibold">판정 기준</th><th className="py-2 pr-3 font-semibold">판정</th><th className="py-2 font-semibold">기록</th></tr></thead>
+                  <tbody>{milestones.map((x) => <tr key={x.key} className="border-b align-top" style={{ borderColor: "var(--border)" }} data-state={x.state}><td className="tabular py-1.5 pr-3 font-semibold whitespace-nowrap">{x.title}</td><td className="py-1.5 pr-3">{x.criterion}</td><td className="py-1.5 pr-3 whitespace-nowrap font-semibold">{MILESTONE_STATE_LABEL[x.state]}</td><td className="tabular py-1.5 text-ink-soft">{x.detail}{x.metOn ? ` · ${formatDateKR(x.metOn)}` : ""}{x.endOn ? ` (단계 끝 ${formatDateKR(x.endOn)})` : ""}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <p className="mt-1.5 text-[0.8rem] text-ink-soft">'주 2회 이상 사용'처럼 이 시스템이 기록하지 않는 목표는 판정하지 않습니다.</p>
             </Section>
 
             <Section n={2} title={`Money KPI 3 — 기준값 대비${p.compareLabel ? ` (${p.compareLabel} 측정)` : ""}`}>

@@ -325,6 +325,71 @@ export function buildEvidencePack(s: DataSnapshot, today: string, live: boolean,
   };
 }
 
+/* ── 12주 계획 판정 (PASS 49, D-165) — EVIDENCE_PLAN §2의 '완료 판정'을 기록으로 판정한다.
+   판정 기준은 계획 문서의 문장 그대로. 사용 빈도('주 2회 이상 사용')처럼 기록하지 않는 것은 판정하지 않는다. */
+export type MilestoneState = "met" | "late" | "open" | "missed" | "upcoming" | "unpiloted";
+export const MILESTONE_STATE_LABEL: Record<MilestoneState, string> = { met: "충족", late: "늦게 충족", open: "진행 중", missed: "미충족", upcoming: "예정", unpiloted: "시작일 지정 후 판정" };
+export interface PilotMilestone {
+  key: "W0" | "W1_4" | "W5_8" | "W9_12";
+  title: string;
+  /** EVIDENCE_PLAN §2 완료 판정 */
+  criterion: string;
+  state: MilestoneState;
+  /** 지금 기록으로 본 내용 */
+  detail: string;
+  /** 처음 충족한 날 (모르면 null) */
+  metOn: string | null;
+  /** 이 단계가 끝나는 날 (Pilot 시작일이 없으면 null) */
+  endOn: string | null;
+}
+const STAGES: { key: PilotMilestone["key"]; title: string; from: number; to: number; criterion: string }[] = [
+  { key: "W0", title: "Week 0", from: 0, to: 0, criterion: "3개 KPI에 Baseline 값 기록" },
+  { key: "W1_4", title: "Week 1~4", from: 1, to: 4, criterion: "대표가 결과를 확정한 Proof 1건 이상 (목표: 첫 Proof 3건)" },
+  { key: "W5_8", title: "Week 5~8", from: 5, to: 8, criterion: "Baseline 대비 변화 기록 (값은 실측)" },
+  { key: "W9_12", title: "Week 9~12", from: 9, to: 12, criterion: "12주 Proof 목록 + KPI 변화" },
+];
+
+export function pilotMilestones(s: DataSnapshot, pack: EvidencePack, today: string): PilotMilestone[] {
+  const start = pack.pilotStart;
+  const cur = pack.currentWeek;
+  // Week 0 — KPI마다 처음 잠근 날(다시 잠가도 처음 날), 3개 모두 잠근 날 = 그중 가장 늦은 날
+  const firstLock = MONEY_KPIS.map((d) => s.baselines.filter((b) => b.kpiKey === d.key).map((b) => seoul(b.lockedAt)).sort()[0] ?? null);
+  const lockedNow = MONEY_KPIS.filter((d) => activeBaseline(s.baselines, d.key)).length;
+  const w0Met = firstLock.every(Boolean) && lockedNow === MONEY_KPIS.length;
+  const w0On = w0Met ? (firstLock as string[]).sort()[firstLock.length - 1] : null;
+  // Week 1~4 — Pilot 기간에 기록한 Proof 중 대표가 확정한 것
+  const inPilot = s.proofEvents.filter((p) => !start || seoul(p.createdAt) >= start);
+  const confirmedOn = inPilot.filter((p) => p.status === "RESULT_CONFIRMED" && p.resultConfirmedAt).map((p) => seoul(p.resultConfirmedAt!)).sort();
+  // Week 5~8 — Week 5부터, 그 주가 끝나기 전에 잠근 기준값이 있는 KPI의 실측값
+  let w58: { on: string; label: string; keys: KpiKey[] } | null = null;
+  for (const w of pack.weeks) {
+    if (w.week == null || w.week < 5) continue;
+    const keys = MONEY_KPIS.filter((d) => { const b = activeBaseline(s.baselines, d.key); return b && seoul(b.lockedAt) <= w.to && w.kpi[d.key].value != null; }).map((d) => d.key);
+    if (keys.length) { w58 = { on: w.to, label: w.label, keys }; break; }
+  }
+  const delta = pack.kpis.filter((k) => k.change).length;
+  const w912Met = pack.proofCounts.confirmed >= 1 && delta >= 1;
+
+  const facts: Record<PilotMilestone["key"], { met: boolean; on: string | null; detail: string }> = {
+    W0: { met: w0Met, on: w0On, detail: `Baseline ${lockedNow}/3 잠금${s.org.axOwnerName?.trim() ? "" : " · AX OWNER 미지정"}` },
+    W1_4: { met: confirmedOn.length > 0, on: confirmedOn[0] ?? null, detail: `결과 확정 Proof ${confirmedOn.length}건 · Proof 기록 ${inPilot.length}건` },
+    W5_8: { met: !!w58, on: w58?.on ?? null, detail: w58 ? `${w58.label}부터 ${w58.keys.join("·")} 실측 — 기준값과 비교` : lockedNow === 0 ? "잠근 Baseline 없음 — 비교할 수 없음" : "Week 5부터 잠근 KPI의 실측값 없음" },
+    W9_12: { met: w912Met, on: null, detail: `결과 확정 Proof ${pack.proofCounts.confirmed}건 · Baseline 대비 변화를 보인 KPI ${delta}개` },
+  };
+  return STAGES.map((st) => {
+    const f = facts[st.key];
+    const endOn = start ? addDaysISO(start, 7 * st.to + 6) : null;
+    let state: MilestoneState;
+    if (!start || cur == null) state = "unpiloted";
+    else if (st.key === "W9_12") state = cur < st.from ? "upcoming" : f.met ? "met" : cur > st.to ? "missed" : "open";
+    else if (f.met && f.on && f.on <= endOn!) state = "met";
+    else if (cur < st.from) state = "upcoming";
+    else if (f.met) state = "late";
+    else state = cur > st.to || today > endOn! ? "missed" : "open";
+    return { key: st.key, title: st.title, criterion: st.criterion, state, detail: f.detail, metOn: f.on, endOn };
+  });
+}
+
 /** Live 고객 행동 보충 (PASS 47, D-163) — 묶음 기간이 평소 불러온 고객 행동(최근 60일)보다 앞에서 시작하면, 따로 불러올 시작 시각(ISO).
     필요 없으면 null (Demo · 기간 전체를 이미 불러옴 · Pilot 시작 전) */
 export function packEventsFrom(s: DataSnapshot, today: string): string | null {
