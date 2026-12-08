@@ -3,7 +3,11 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Printer, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListTree, Maximize2, Minimize2, Printer, X } from "lucide-react";
+import type { MetricKey } from "@/lib/metric-basis";
+import type { SlideId } from "@/lib/present";
+
+const BASIS_OF: Partial<Record<SlideId, MetricKey>> = { numbers: "revenue28", month: "monthRevenue" };
 import { RankBars } from "@/components/ax/RankBars";
 import { ACTION_STATUS_LABEL } from "@/components/ax/Cards";
 import { useModel } from "@/components/providers/DataProvider";
@@ -83,9 +87,9 @@ function DeckInner() {
     setI(next);
     router.replace(`/ax/present?s=${next + 1}`, { scroll: false });
   }, [n, router]);
-  const close = useCallback(() => {
+  const close = useCallback((to = "/ax") => {
     if (document.fullscreenElement) void document.exitFullscreen?.();
-    router.push("/ax");
+    router.push(to);
   }, [router]);
 
   // 화면 크기에 맞춰 슬라이드 배율 계산 (PC)
@@ -130,6 +134,8 @@ function DeckInner() {
   };
 
   const cur = slides[i];
+  // 숫자 슬라이드에서 대시보드 '숫자 근거'로 바로 (PASS 53, D-169, R-48) — 슬라이드 안에 서랍을 띄우지 않고, 보고를 닫고 그 숫자의 근거를 펼친다
+  const basisKey = cur ? BASIS_OF[cur.id] : undefined;
   return (
     <>
       <div
@@ -178,9 +184,10 @@ function DeckInner() {
             ))}
           </ol>
           <span className="ml-auto flex items-center gap-1">
+            {basisKey && <button className="flex h-11 items-center gap-1.5 rounded-lg px-3 text-[0.9rem] font-semibold hover:bg-white/10" onClick={() => close(`/ax?basis=${basisKey}`)} data-testid="present-basis" title="보고를 닫고 대시보드에서 이 숫자의 정의·기간·원본 행을 엽니다"><ListTree size={18} aria-hidden /> 숫자 근거</button>}
             <button className="hidden h-11 items-center gap-1.5 rounded-lg px-3 text-[0.9rem] font-semibold hover:bg-white/10 sm:flex" onClick={() => window.print()}><Printer size={18} aria-hidden /> 인쇄·PDF</button>
             <button className="hidden h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10 sm:flex" onClick={toggleFull} aria-label={full ? "전체 화면 끝내기" : "전체 화면"} aria-pressed={full}>{full ? <Minimize2 size={19} aria-hidden /> : <Maximize2 size={19} aria-hidden />}</button>
-            <button className="flex h-11 items-center gap-1.5 rounded-lg px-3 text-[0.9rem] font-semibold hover:bg-white/10" onClick={close} data-testid="present-close"><X size={19} aria-hidden /> 닫기</button>
+            <button className="flex h-11 items-center gap-1.5 rounded-lg px-3 text-[0.9rem] font-semibold hover:bg-white/10" onClick={() => close()} data-testid="present-close"><X size={19} aria-hidden /> 닫기</button>
           </span>
         </nav>
       </div>

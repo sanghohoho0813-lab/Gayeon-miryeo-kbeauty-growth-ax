@@ -11,7 +11,7 @@ import { fileURLToPath } from "url";
 const here = dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.BASE || "http://localhost:3100";
 const UNITS = ["unit35", "unit37", "unit39", "unit41", "unit43", "unit44", "unit45", "unit46", "unit47", "unit48", "unit49", "unit51"];
-const BROWSER = ["sweep", "a11y", "pass35", "pass36", "pass37", "pass39", "pass40", "stability", "numbers", "pass44", "pass45", "pass46", "pass48", "pass49", "pass50", "pass51", "pass52"];
+const BROWSER = ["sweep", "a11y", "pass35", "pass36", "pass37", "pass39", "pass40", "stability", "numbers", "pass44", "pass45", "pass46", "pass48", "pass49", "pass50", "pass51", "pass52", "pass53"];
 const ALONE = ["perf"]; // 시간을 재므로 다른 검수와 함께 돌리지 않는다
 const only = (process.env.QA_ONLY || "").split(",").filter(Boolean), skip = (process.env.QA_SKIP || "").split(",").filter(Boolean);
 const pick = (list) => list.filter((n) => (only.length ? only.includes(n) : true) && !skip.includes(n));
