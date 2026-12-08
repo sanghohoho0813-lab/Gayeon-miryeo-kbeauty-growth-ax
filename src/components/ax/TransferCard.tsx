@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateKR } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { DatabaseBackup, FileUp } from "lucide-react";
 import { DataCard, StatusBadge } from "./Cards";
@@ -85,7 +86,7 @@ export function TransferCard() {
 
         {file && plan && (
           <div className="mt-4 rounded-xl bg-surface-muted p-3.5" data-testid="transfer-plan">
-            <h3 className="text-[0.95rem] font-bold">가져오기 미리보기 <span className="font-normal text-ink-soft">— {file.data.orgName || "이름 없음"} · {file.data.fromMode === "demo" ? "Demo 주소에서" : "운영에서"} 백업 · {file.data.exportedAt.slice(0, 10)}</span></h3>
+            <h3 className="text-[0.95rem] font-bold">가져오기 미리보기 <span className="font-normal text-ink-soft">— {file.data.orgName || "이름 없음"} · {file.data.fromMode === "demo" ? "Demo 주소에서" : "운영에서"} 백업 · {formatDateKR(file.data.exportedAt)}</span></h3>
             <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[0.86rem] tabular @xl:grid-cols-3">
               <li>상품 <b>새로 {plan.products.create.length}</b> · 이미 있음 {plan.products.matched}</li>
               <li>채널 <b>새로 {plan.channels.create.length}</b> · 이미 있음 {plan.channels.matched}</li>

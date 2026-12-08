@@ -563,9 +563,11 @@ export function generateCandidates(input: {
       const d = m.daysToDeadline, lead = m.leadTimeDays!, cover = Math.round(m.availableStock / m.forecastDaily);
       out.push({
         ruleKey: `lead:${p.id}`, category: "생산", priority: d <= 0 ? "우선" : d <= 7 ? "높음" : "중간",
-        title: `${p.name} OEM 생산 착수 ${d <= 0 ? "(마감 지남)" : `D-${d}`}`,
-        judgement: d <= 0
+        title: `${p.name} OEM 생산 착수 ${d < 0 ? "(마감 지남)" : d === 0 ? "(오늘 마감)" : `D-${d}`}`,
+        judgement: d < 0
           ? `생산기간 ${lead}일과 안전재고 ${plan.safetyDays}일을 감안한 착수 마감일(${m.orderDeadline})이 지났습니다. 지금 착수해도 입고 전에 재고가 부족할 수 있습니다.`
+          : d === 0
+          ? `생산기간 ${lead}일과 안전재고 ${plan.safetyDays}일을 감안한 착수 마감일이 오늘(${m.orderDeadline})입니다. 오늘 생산을 시작해야 품절 없이 입고됩니다.`
           : `생산기간 ${lead}일과 안전재고 ${plan.safetyDays}일을 감안하면 ${m.orderDeadline}까지 생산을 시작해야 품절 없이 입고됩니다.`,
         evidence: [
           `예측 일판매 ${m.forecastDaily.toFixed(1)}개 (최근 4주 ${m.dailyVelocity.toFixed(1)}개 × 추세 ${g >= 0 ? "+" : ""}${g}% 반영)`,

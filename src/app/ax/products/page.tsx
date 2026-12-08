@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { deadlineLabel } from "@/lib/scenario";
 import { useBusy } from "@/lib/use-busy";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -459,7 +460,7 @@ function DeadlineBadge({ mm }: { mm: ProductMetrics }) {
   const d = mm.daysToDeadline;
   return (
     <span className="whitespace-nowrap">
-      <StatusBadge tone={d <= 0 ? "danger" : d <= 14 ? "warning" : "neutral"}>{d <= 0 ? "마감 지남" : `D-${d}`}</StatusBadge>
+      <StatusBadge tone={d <= 0 ? "danger" : d <= 14 ? "warning" : "neutral"}>{deadlineLabel(d)}</StatusBadge>
       <span className="ml-1 block text-[0.72rem] text-ink-soft tabular">{formatDateKR(mm.orderDeadline)}</span>
     </span>
   );
@@ -468,8 +469,9 @@ function DeadlineBadge({ mm }: { mm: ProductMetrics }) {
 /* 생산 착수 일정 — OEM 생산기간을 반영한 마감일 순 (계약 별지 제1호 ②) */
 /* 마감 구간 (PASS 33, D-115) — 지남(0일 이하) · 14일 이내 · 여유. 알림 '생산 착수 마감'은 ?due= 로 걸러 열림 */
 type DueBucket = "all" | "passed" | "soon" | "later";
+// '마감 지남'은 어제 이전, 오늘 마감은 '14일 이내'에 넣는다 (PASS 46, D-161)
 const DUE_LABEL: Record<Exclude<DueBucket, "all">, string> = { passed: "마감 지남", soon: "14일 이내", later: "여유" };
-const dueOf = (d: number): Exclude<DueBucket, "all"> => (d <= 0 ? "passed" : d <= 14 ? "soon" : "later");
+const dueOf = (d: number): Exclude<DueBucket, "all"> => (d < 0 ? "passed" : d <= 14 ? "soon" : "later");
 const SCHEDULE_VIEW_KEY = "miryeo-schedule-view";
 function ProductionSchedule() {
   const m = useModel();
@@ -717,7 +719,7 @@ function ProductDrawer({ product, onClose }: { product: Product | null; onClose:
           fin ? ["최근 4주 매출", formatKRW(mm.recent4wRevenue), `일 평균 ${mm.dailyVelocity.toFixed(1)}개${shortNote}`] : ["일 평균 판매", `${mm.dailyVelocity.toFixed(1)}개`, shortNote.trim()],
           ["현재 재고", `${mm.currentStock.toLocaleString()}개`, `추천 ${mm.recommendedOrder.toLocaleString()}개 (${planBasisText(mm.planBasis, m.planning.coverDays)})`],
           ["OEM 생산기간", product.leadTimeDays ? `${product.leadTimeDays}일` : "미입력", product.moq ? `최소 생산 ${product.moq.toLocaleString()}개` : ""],
-          ["생산 착수 마감", mm.orderDeadline ? (mm.daysToDeadline! <= 0 ? "마감 지남" : `D-${mm.daysToDeadline}`) : "-", mm.orderDeadline ? formatDateKR(mm.orderDeadline) : product.leadTimeDays ? "판매·재고 부족" : "생산기간 입력 필요"],
+          ["생산 착수 마감", mm.orderDeadline ? deadlineLabel(mm.daysToDeadline) : "-", mm.orderDeadline ? formatDateKR(mm.orderDeadline) : product.leadTimeDays ? "판매·재고 부족" : "생산기간 입력 필요"],
           ["고객 관심 (7일)", interest ? `${interest.recentScore}점` : "-", interest?.growth != null ? formatPct(interest.growth) : ""],
         ].map(([l, v, s]) => (
           <div key={l} className="rounded-xl border p-3.5" style={{ borderColor: "var(--border)" }}>

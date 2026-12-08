@@ -148,6 +148,10 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
         loadedAt: new Date().toISOString(),
       };
     },
+    async loadCustomerEventsSince(fromISO: string) {
+      // 평소 불러오기와 같은 표·같은 정렬, 시작 시각만 다르다 — 나눠서 모두 받는다 (D-158)
+      return must<Row[]>(await all(() => sb.from("customer_events").select("*", COUNT).eq("organization_id", org).gte("created_at", fromISO).order("created_at").order("id"))).map(toEvent);
+    },
     async loadPublicProducts() {
       return must<Row[]>(await sb.from("products").select("*").eq("organization_id", org).eq("is_published", true)).map(toProduct);
     },

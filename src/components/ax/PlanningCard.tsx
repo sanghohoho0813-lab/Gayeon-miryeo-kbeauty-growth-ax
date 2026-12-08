@@ -50,7 +50,7 @@ export function PlanningCard() {
       toast(isDefaultPlanning(next) ? "기본값으로 되돌렸습니다" : "운영 기준값을 저장했습니다 — 생산 판단·사후 성과에 바로 반영됩니다");
     } catch (e) { toast(e instanceof Error ? e.message : "실패", "error"); }
   };
-  const dl = (x: { daysToDeadline: number | null; orderDeadline: string | null }) => (x.daysToDeadline == null || !x.orderDeadline ? "-" : `${formatDateKR(x.orderDeadline).slice(5)} (${x.daysToDeadline <= 0 ? "지남" : `D-${x.daysToDeadline}`})`);
+  const dl = (x: { daysToDeadline: number | null; orderDeadline: string | null }) => (x.daysToDeadline == null || !x.orderDeadline ? "-" : `${formatDateKR(x.orderDeadline).slice(5)} (${x.daysToDeadline < 0 ? "지남" : x.daysToDeadline === 0 ? "오늘" : `D-${x.daysToDeadline}`})`);
 
   return (
     <DataCard title="운영 기준값" id="planning" className="@4xl:col-span-2" info="생산 착수 마감·추천 생산량과 Action 사후 성과 측정에 쓰는 기준입니다. 실제 OEM 계약 조건·상품 회전에 맞게 조정하세요. 대표(OWNER)만 바꿀 수 있습니다." action={

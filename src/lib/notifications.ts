@@ -1,3 +1,4 @@
+import { deadlineLabel } from "./scenario";
 import type { AxModel } from "./model";
 import type { Role } from "./types";
 import { can } from "./permissions";
@@ -28,8 +29,10 @@ export function buildNotifications(m: AxModel, role: Role, opts: { allowPractice
     .filter(({ p, mm }) => mm && mm.daysToDeadline != null && mm.daysToDeadline <= 7 && !inProd.has(p.id) && mm.recommendedOrder > 0)
     .sort((a, b) => a.mm!.daysToDeadline! - b.mm!.daysToDeadline!);
   if (due.length) {
-    const passed = due.filter((x) => x.mm!.daysToDeadline! <= 0).length;
-    out.push({ id: "lead", tone: passed ? "danger" : "warning", title: passed ? `착수할 상품 ${passed}개 — 마감 지남` : `착수할 상품 ${due.length}개 — 마감 7일 이내`, detail: due.slice(0, 2).map((x) => `${x.p.name} ${x.mm!.daysToDeadline! <= 0 ? "마감 지남" : `D-${x.mm!.daysToDeadline}`}`).join(" · ") + (due.length > 2 ? ` 외 ${due.length - 2}` : ""), href: `/ax/products?tab=production&due=${passed ? "passed" : "soon"}` });
+    // 마감 지남 = 어제 이전, 오늘 마감은 '7일 이내'에 들어가되 위험(빨강)으로 (PASS 46, D-161) — 눌러 간 화면 칩과 같은 구분
+    const passed = due.filter((x) => x.mm!.daysToDeadline! < 0).length;
+    const today = due.filter((x) => x.mm!.daysToDeadline === 0).length;
+    out.push({ id: "lead", tone: passed || today ? "danger" : "warning", title: passed ? `착수할 상품 ${passed}개 — 마감 지남` : today ? `착수할 상품 ${due.length}개 — 오늘 마감 ${today}개` : `착수할 상품 ${due.length}개 — 마감 7일 이내`, detail: due.slice(0, 2).map((x) => `${x.p.name} ${deadlineLabel(x.mm!.daysToDeadline)}`).join(" · ") + (due.length > 2 ? ` 외 ${due.length - 2}` : ""), href: `/ax/products?tab=production&due=${passed ? "passed" : "soon"}` });
   }
 
   // 2. 연체 미수금 (대표·관리자)

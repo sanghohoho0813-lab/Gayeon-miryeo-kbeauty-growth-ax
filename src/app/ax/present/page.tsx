@@ -431,7 +431,7 @@ function Products() {
               <li key={p.id} className="flex items-baseline justify-between gap-[0.6em] rounded-[0.5em] bg-surface-muted px-[0.6em] py-[0.35em] text-[0.84em]">
                 <span className="min-w-0 truncate font-semibold">{p.name}</span>
                 <span className="shrink-0 text-ink-soft">
-                  {mm.daysToDeadline != null && mm.daysToDeadline <= 14 ? <b style={{ color: mm.daysToDeadline <= 0 ? "var(--danger)" : "var(--warning)" }}>{mm.daysToDeadline <= 0 ? "생산 착수 마감 지남" : `착수 D-${mm.daysToDeadline}`}</b> : <b style={{ color: "var(--warning)" }}>{mm.stockStatus}</b>}
+                  {mm.daysToDeadline != null && mm.daysToDeadline <= 14 ? <b style={{ color: mm.daysToDeadline <= 0 ? "var(--danger)" : "var(--warning)" }}>{mm.daysToDeadline < 0 ? "생산 착수 마감 지남" : mm.daysToDeadline === 0 ? "오늘 착수 마감" : `착수 D-${mm.daysToDeadline}`}</b> : <b style={{ color: "var(--warning)" }}>{mm.stockStatus}</b>}
                   {Number.isFinite(mm.daysOfStock) ? ` · 약 ${Math.round(mm.daysOfStock)}일분` : ""}
                 </span>
               </li>

@@ -84,6 +84,9 @@ export interface DataSource {
   mode: DataMode;
   loadAx(): Promise<DataSnapshot>;
   loadPublicProducts(): Promise<Product[]>;
+  /** 고객 행동을 이 시각부터 모두 (나눠 받기). Live 전용 — 평소 화면은 최근 60일만 불러오므로, 더 긴 기간이 필요한 화면(12주 Evidence Pack)이 따로 부른다 (PASS 47, D-163).
+      Demo는 처음부터 모두 가지고 있어 없음 */
+  loadCustomerEventsSince?(fromISO: string): Promise<CustomerEvent[]>;
   subscribe(cb: () => void): () => void;
 
   upsertProduct(p: Product): Promise<void>;

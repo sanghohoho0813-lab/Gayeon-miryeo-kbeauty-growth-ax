@@ -11,7 +11,7 @@ import { daysBetween } from "./date";
 export const INPUT_CYCLES: Record<InputCycle, { label: string; short: string; help: string; /** 조직 기준일보다 이 일수까지 늦어도 정상 — 넘으면 '입력 확인' */ grace: number }> = {
   daily: { label: "매일 (기본)", short: "매일", help: "쇼핑몰·자사몰처럼 매일 또는 며칠마다 올리는 채널 — 조직 전체의 마지막 판매일까지로 계산", grace: 0 },
   weekly: { label: "주 1회 몰아서", short: "주 1회", help: "한 주치를 모아 올리는 채널 — 이 채널의 마지막 판매일까지로 계산 (13일 넘게 입력이 없으면 '입력 확인')", grace: 13 },
-  monthly: { label: "월 1회 몰아서", short: "월 1회", help: "도매·수출처럼 한 달치를 모아 올리는 채널 — 마지막으로 입력한 달의 말일까지로 계산 (45일 넘게 입력이 없으면 '입력 확인')", grace: 45 },
+  monthly: { label: "월 1회 몰아서", short: "월 1회", help: "도매·수출처럼 한 달치를 모아 올리는 채널 — 마지막으로 입력한 달의 말일까지로 계산 (그달이 끝나고 45일 넘게 다음 입력이 없으면 '입력 확인')", grace: 45 },
 };
 export const INPUT_CYCLE_IDS = Object.keys(INPUT_CYCLES) as InputCycle[];
 export const cycleOf = (c?: Pick<Channel, "inputCycle"> | null): InputCycle => (c?.inputCycle && c.inputCycle in INPUT_CYCLES ? c.inputCycle : "daily");
@@ -45,10 +45,12 @@ export function resolveChannelAsOf(channels: Channel[], sales: SalesRecord[], or
     let asOf = orgAsOf;
     let stale = false;
     if (cycle !== "daily" && lastSale && lastSale < orgAsOf) {
-      if (daysBetween(lastSale, orgAsOf) > INPUT_CYCLES[cycle].grace) stale = true;
-      // 월 1회: 지난달까지 올렸으면 그달 말일까지(말일 전 며칠 판매가 없어도 입력은 끝난 달), 이번 달 일부를 올렸으면 마지막 판매일까지
-      else if (cycle === "monthly" && monthEnd(lastSale) < orgAsOf) asOf = monthEnd(lastSale);
-      else asOf = lastSale;
+      // 월 1회: 지난달까지 올렸으면 그달 말일까지(말일 전 며칠 판매가 없어도 입력은 끝난 달), 이번 달 일부를 올렸으면 마지막 판매일까지.
+      // 유예도 그 날(입력이 끝난 날)부터 센다 (PASS 46, D-161, R-46) — 예전에는 마지막 판매일부터 세어, 10월 15일 주문 하나뿐인 채널이
+      // 11월 30일에 '입력 확인'으로 바뀌며 최근 4주 매출이 0이 됐다(10월분은 이미 다 넣었는데도)
+      const ref = cycle === "monthly" && monthEnd(lastSale) < orgAsOf ? monthEnd(lastSale) : lastSale;
+      if (daysBetween(ref, orgAsOf) > INPUT_CYCLES[cycle].grace) stale = true;
+      else asOf = ref;
     }
     return [c.id, { channelId: c.id, cycle, asOf, lastSale, lagDays: daysBetween(asOf, orgAsOf), stale }] as const;
   }));

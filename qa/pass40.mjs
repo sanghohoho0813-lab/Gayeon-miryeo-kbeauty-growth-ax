@@ -5,7 +5,7 @@ import { chromium, check, summary, newCtx, watch, go } from "./lib.mjs";
 
 const AX = [["/ax", "대시보드"], ["/ax/monthly", "월별 실적"], ["/ax/products", "상품·재고·생산"], ["/ax/channels", "채널·B2B·수출"], ["/ax/customers", "고객 인사이트"],
   ["/ax/growth", "AI Growth Center"], ["/ax/reports", "실증·Evidence"], ["/ax/business", "사업화·현장확인"], ["/ax/why", "기획의도"], ["/ax/start", "실데이터 시작 가이드"],
-  ["/ax/data", "데이터 관리"], ["/ax/system", "공개 전 점검"], ["/ax/settings", "설정"], ["/ax/present", "대표 보고 모드"]];
+  ["/ax/data", "데이터 관리"], ["/ax/system", "공개 전 점검"], ["/ax/settings", "설정"], ["/ax/present", "대표 보고 모드"], ["/ax/reports/pack", "12주 Evidence Pack"]];
 const BEAUTY = [["/beauty", "MIRYEO AI Beauty"], ["/beauty/finder", "AI 뷰티 파인더"], ["/beauty/products", "제품"], ["/beauty/passport", "뷰티 패스포트"],
   ["/beauty/me", "마이페이지"], ["/beauty/login", "로그인"]];
 const OTHER = [["/login", "로그인"]];

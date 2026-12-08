@@ -1,3 +1,4 @@
+import { kstDay } from "./date";
 import type { DataSnapshot } from "./data/source";
 import type { Channel } from "./types";
 import { monthlySummary, recentMonths, change, marginRate, type MonthRow } from "./monthly";
@@ -126,7 +127,7 @@ export function buildBusinessReport(s0: DataSnapshot, today: string, live: boole
     excluded: { demoProducts: live ? demoIds.size : 0, seedSales: live ? s0.sales.length - s.sales.length : 0 },
     // 불러온 판매가 기간 시작보다 늦게 시작하면(Live는 최근 약 13개월만) 그 앞 달은 0이 아니라 '불러오지 않음' (PASS 43, D-158)
     notLoadedBefore: s0.loadedSince && s0.loadedSince.sales > from ? s0.loadedSince.sales : null,
-    eventsLoadedSince: s0.loadedSince && s0.loadedSince.customerEvents.slice(0, 10) > from ? s0.loadedSince.customerEvents.slice(0, 10) : null,
+    eventsLoadedSince: s0.loadedSince && kstDay(s0.loadedSince.customerEvents) > from ? kstDay(s0.loadedSince.customerEvents) : null,
     coverage: { salesRows: s.sales.length, firstSale: sortedDates[0] ?? null, lastSale: sortedDates[sortedDates.length - 1] ?? null, monthsWithSales, bySource: src },
     sales: {
       monthly,

@@ -4,7 +4,7 @@ import { chromium, check, summary, newCtx, watch, go, overflowX, BASE } from "./
 
 const AX = ["/ax", "/ax/monthly", "/ax/products", "/ax/products?tab=inventory", "/ax/products?tab=production", "/ax/channels", "/ax/customers",
   "/ax/growth", "/ax/reports", "/ax/business", "/ax/why", "/ax/start", "/ax/data", "/ax/data?tab=products", "/ax/data?tab=channels", "/ax/data?tab=b2b",
-  "/ax/data?tab=export", "/ax/system", "/ax/settings", "/ax/present"];
+  "/ax/data?tab=export", "/ax/system", "/ax/settings", "/ax/present", "/ax/reports/pack"];
 const BEAUTY = ["/beauty", "/beauty/finder", "/beauty/products", "/beauty/products?concern=수분&category=크림", "/beauty/passport", "/beauty/me", "/beauty/login"];
 const OTHER = ["/", "/login", "/review/ax-sprint2", "/review/ax-sprint2/video"];
 const WIDTHS = [[360, 780], [390, 844], [768, 1024], [1440, 900]];

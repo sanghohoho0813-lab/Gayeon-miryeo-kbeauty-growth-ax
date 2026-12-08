@@ -10,8 +10,17 @@ export function todayISO(now: Date = new Date()): string {
   return ISO_DAY.format(now);
 }
 
+/** 날짜만 꺼내기 — 'YYYY-MM-DD'는 그대로, 시각이 붙은 기록 시각('…T…Z')은 **한국 날짜**로 (PASS 46, D-162).
+    예전에는 앞 10글자를 잘라 UTC 날짜가 됐다. 한국 0시~9시에 저장한 기록이 '어제'로 세어져
+    재고 실사 '오늘 확인'이 '1일 전 확인'으로, 가입·확정일이 하루 전 날짜로 보였다 */
+export function kstDay(iso: string): string {
+  if (iso.length <= 10 || iso[10] !== "T") return iso.slice(0, 10);
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? iso.slice(0, 10) : ISO_DAY.format(new Date(t));
+}
+
 export function addDaysISO(iso: string, days: number): string {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  const d = new Date(`${kstDay(iso)}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
@@ -21,14 +30,14 @@ export function daysAgoISO(days: number): string {
 }
 
 export function daysBetween(fromISO: string, toISO: string): number {
-  const a = Date.parse(`${fromISO.slice(0, 10)}T00:00:00Z`);
-  const b = Date.parse(`${toISO.slice(0, 10)}T00:00:00Z`);
+  const a = Date.parse(`${kstDay(fromISO)}T00:00:00Z`);
+  const b = Date.parse(`${kstDay(toISO)}T00:00:00Z`);
   return Math.round((b - a) / 86_400_000);
 }
 
 export function formatDateKR(iso?: string | null): string {
   if (!iso) return "-";
-  const [y, m, d] = iso.slice(0, 10).split("-");
+  const [y, m, d] = kstDay(iso).split("-");
   return `${y}.${m}.${d}`;
 }
 

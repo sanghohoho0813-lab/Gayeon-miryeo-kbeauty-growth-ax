@@ -1,5 +1,6 @@
 "use client";
 
+import { MonthBasisButton } from "@/components/ax/MetricBasis";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -62,6 +63,7 @@ function Inner() {
       {!hasData ? <EmptyState title="판매 데이터가 없습니다" action={<Link href="/ax/data" className="btn-primary">판매 입력</Link>} /> : (
         <>
 
+          <div className="-mb-1 flex justify-end"><MonthBasisButton month={sel.month} /></div>
           <div className="stagger grid grid-cols-2 gap-3 @md:gap-4 @4xl:grid-cols-4" data-testid="monthly-kpis">
             <KpiCard label={`${monthLabel(sel.month)} 매출`} value={sel.revenue} format={formatKRW} sub={noEntry ? "이번 달 판매가 아직 입력되지 않았습니다" : undefined} trend={cmp ? change(sel.revenue, cmp.revenue) : null} trendLabel={cmpLabel} />
             <KpiCard label="매출총이익" value={sel.grossProfit} format={formatKRW} sub={coverage == null ? "-" : `원가 입력 매출 ${Math.round(coverage * 100)}% 기준`} trend={cmp ? change(sel.grossProfit, cmp.grossProfit) : null} trendLabel={cmpLabel} />

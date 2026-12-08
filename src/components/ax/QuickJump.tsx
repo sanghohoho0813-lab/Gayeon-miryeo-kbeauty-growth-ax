@@ -35,6 +35,7 @@ const SUB_PAGES: Omit<Item, "id" | "group">[] = [
   { label: "데이터 품질 점검", hint: "데이터 관리", href: "/ax/data?tab=quality", keys: "품질 점검 오류 중복 미래 날짜 실수" },
   { label: "내보내기 · 백업 파일", hint: "데이터 관리", href: "/ax/data?tab=export", keys: "내보내기 다운로드 csv 백업 이관 엑셀" },
   { label: "주간 리포트 (인쇄·PDF)", hint: "실증·Evidence", href: "/ax/reports/weekly", keys: "주간 리포트 pdf 인쇄 보고서" },
+  { label: "12주 Evidence Pack (인쇄·PDF)", hint: "실증·Evidence", href: "/ax/reports/pack", keys: "evidence pack 증빙 묶음 12주 실증 proof kpi 인쇄 pdf" },
   { label: "Baseline 잠금 · Money KPI", hint: "실증·Evidence", href: "/ax/reports#baseline", keys: "baseline 기준값 kpi 잠금 효과" },
   { label: "면담·현장확인 대비", hint: "사업화·현장확인", href: "/ax/business?tab=inspection", keys: "현장확인 면담 시연 질문 실사", requires: "view_financials" },
   { label: "구성원·권한", hint: "설정", href: "/ax/settings#members", keys: "구성원 초대 권한 역할 직원 관리자" },

@@ -41,6 +41,7 @@ export interface MetricBasis {
   href: string;
 }
 
+const monthLastDay = (ym: string) => { const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)); return d.toISOString().slice(0, 10); };
 const SOURCE: Record<string, string> = { manual: "직접 입력", csv: "파일", api: "연동", seed: "시연 기준값" };
 const share = (v: number, total: number) => (total > 0 ? v / total : null);
 const pctText = (s: number | null) => (s == null ? "" : ` (${Math.round(s * 100)}%)`);
@@ -105,24 +106,32 @@ function fourWeek(m: AxModel, key: "revenue28" | "b2bExport"): MetricBasis {
   };
 }
 
-function thisMonth(m: AxModel, key: "monthRevenue" | "grossProfit"): MetricBasis {
+/** month: 'YYYY-MM' — 없으면 이번 달. 월별 실적 화면은 고른 달을 넘긴다 (PASS 46, R-48) */
+function thisMonth(m: AxModel, key: "monthRevenue" | "grossProfit", month?: string): MetricBasis {
   const s = m.snapshot;
-  const [prev, cur] = monthlySummary(s.sales, s.products, s.channels, m.today, 2);
+  const curMonth = m.today.slice(0, 7);
+  const target = month && month <= curMonth ? month : curMonth;
+  const isCur = target === curMonth;
+  const endOfTarget = isCur ? m.today : monthLastDay(target);
+  const [prev, cur] = monthlySummary(s.sales, s.products, s.channels, endOfTarget, 2);
   const sales = s.sales.filter((x) => x.saleDate.slice(0, 7) === cur.month && x.saleDate <= m.today);
-  const noEntry = noEntryThisMonth(m.today, m.salesAsOf);
-  const day = samePeriodDay(m.today, m.salesAsOf);
-  const sp = monthUpTo(s.sales, s.products, s.channels, prev.month, day);
+  const noEntry = isCur && noEntryThisMonth(m.today, m.salesAsOf);
+  const day = isCur ? samePeriodDay(m.today, m.salesAsOf) : Number(endOfTarget.slice(8, 10));
+  const sp = isCur ? monthUpTo(s.sales, s.products, s.channels, prev.month, day) : prev;
+  const ym = `${cur.month.slice(0, 4)}.${cur.month.slice(5, 7)}`;
   const period = noEntry ? `${formatDateKR(`${cur.month}-01`)} ~ (이번 달 판매 입력 전)` : `${formatDateKR(`${cur.month}-01`)} ~ ${formatDateKR(`${cur.month}-${String(day).padStart(2, "0")}`)}`;
   const ch = new Map(s.channels.map((c) => [c.id, c.name]));
+  const compareNote = noEntry ? "이번 달 판매가 아직 입력되지 않아 지난달과 비교하지 않습니다."
+    : !isCur ? `증감은 그 전달(${prev.month.replace("-", ".")}) 전체 매출 ${formatKRW(prev.revenue)}과 비교합니다.` : null;
   if (key === "monthRevenue") {
     const byCh = new Map<string, number>();
     for (const x of sales) byCh.set(ch.get(x.channelId) ?? "삭제된 채널", (byCh.get(ch.get(x.channelId) ?? "삭제된 채널") ?? 0) + x.revenue);
     return {
-      key, title: "이번 달 매출", value: cur.revenue, valueText: formatKRW(cur.revenue),
-      definition: ["판매일이 이번 달인 판매 기록의 매출을 모두 더한 값입니다.", "날짜가 오늘 이후로 들어간 행은 세지 않습니다."],
+      key, title: isCur ? "이번 달 매출" : `${ym} 매출`, value: cur.revenue, valueText: formatKRW(cur.revenue),
+      definition: [`판매일이 ${isCur ? "이번 달" : ym}인 판매 기록의 매출을 모두 더한 값입니다.`, "날짜가 오늘 이후로 들어간 행은 세지 않습니다."],
       period,
       parts: partsOf([...byCh.entries()], cur.revenue),
-      notes: [noEntry ? "이번 달 판매가 아직 입력되지 않아 지난달과 비교하지 않습니다." : `증감은 지난달 같은 기간(1~${day}일) 매출 ${formatKRW(sp.revenue)}과 비교합니다. 지난달 전체와 비교하면 월초에는 늘 줄어든 것처럼 보이기 때문입니다.`],
+      notes: [compareNote ? compareNote : `증감은 지난달 같은 기간(1~${day}일) 매출 ${formatKRW(sp.revenue)}과 비교합니다. 지난달 전체와 비교하면 월초에는 늘 줄어든 것처럼 보이기 때문입니다.`],
       rows: salesRows(m, sales), sumColumn: "매출", rowLabel: `판매 행 ${sales.length.toLocaleString()}건`, href: "/ax/monthly",
     };
   }
@@ -134,8 +143,8 @@ function thisMonth(m: AxModel, key: "monthRevenue" | "grossProfit"): MetricBasis
   });
   const uncosted = cur.revenue - cur.costedRevenue;
   return {
-    key, title: "매출총이익 (이번 달)", value: cur.grossProfit, valueText: formatKRW(cur.grossProfit),
-    definition: ["이번 달 판매 기록마다 '매출 − 수량 × 원가'를 구해 더한 값입니다.", "원가가 입력된 제품의 판매만 셉니다. 배송비·수수료·인건비 같은 판매관리비는 빼지 않습니다."],
+    key, title: isCur ? "매출총이익 (이번 달)" : `매출총이익 (${ym})`, value: cur.grossProfit, valueText: formatKRW(cur.grossProfit),
+    definition: [`${isCur ? "이번 달" : ym} 판매 기록마다 '매출 − 수량 × 원가'를 구해 더한 값입니다.`, "원가가 입력된 제품의 판매만 셉니다. 배송비·수수료·인건비 같은 판매관리비는 빼지 않습니다."],
     period,
     parts: cur.revenue <= 0 ? [] : [
       { label: "원가 입력 제품 매출", valueText: formatKRW(cur.costedRevenue), share: share(cur.costedRevenue, cur.revenue) },
@@ -184,10 +193,11 @@ function stockRisk(m: AxModel): MetricBasis {
   };
 }
 
-export function buildMetricBasis(m: AxModel, key: MetricKey): MetricBasis {
+/** month: 이번 달·매출총이익을 다른 달로 볼 때 'YYYY-MM' (월별 실적 화면) */
+export function buildMetricBasis(m: AxModel, key: MetricKey, month?: string): MetricBasis {
   switch (key) {
     case "revenue28": case "b2bExport": return fourWeek(m, key);
-    case "monthRevenue": case "grossProfit": return thisMonth(m, key);
+    case "monthRevenue": case "grossProfit": return thisMonth(m, key, month);
     case "receivables": return receivables(m);
     case "stockRisk": return stockRisk(m);
   }

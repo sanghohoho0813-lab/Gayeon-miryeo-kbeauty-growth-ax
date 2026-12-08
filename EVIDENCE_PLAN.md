@@ -39,7 +39,7 @@
 | Week 0 — Baseline Lock | 실데이터 1~2종 입력, KPI 3 Baseline 측정방식 확정, AX OWNER 지정 | 체크리스트 응답, Baseline 기록 | 3개 KPI에 BASELINE 값 또는 측정 시작일 기록 |
 | Week 1~4 — Adoption / First Proof | 주 2회 이상 대시보드 사용, 첫 Proof Event 3건 | action_events, proof_events | RESULT_CONFIRMED ≥ 1 |
 | Week 5~8 — Business Lift | 재고위험 대응 리드타임, Finder 전환 추이 비교 | 주간 KPI 스냅샷 | Baseline 대비 변화 기록 (값은 실측) |
-| Week 9~12 — Enterprise Value / Judge Pack | Evidence Pack, Government/Investor Story | Evidence Pack | 12주 Proof 목록 + KPI Delta |
+| Week 9~12 — Enterprise Value / Judge Pack | Evidence Pack, Government/Investor Story | Evidence Pack (`/ax/reports/pack`, PASS 45 · D-160 — 인쇄·CSV) | 12주 Proof 목록 + KPI Delta |
 
 ## 3. OPERATING EVIDENCE (운영 증거)
 - 업무시간(판매·재고 취합), 재고위험 발견·대응 리드타임, Action 실행률

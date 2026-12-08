@@ -1,5 +1,6 @@
 "use client";
 
+import { kstDay } from "@/lib/date";
 import { DataCard } from "./Cards";
 import { ExportButton } from "./ExportButton";
 import { ACTION_STATUS_LABEL } from "./Cards";
@@ -30,7 +31,7 @@ export function ExportCenter() {
     { name: "ProofEvent", file: "proof_events", desc: "판단·실행·결과·KPI 전후·확정 여부 — 실증 자료", rows: () => s.proofEvents.map((p) => ({ 기록시각: p.createdAt, 유형: p.eventType, Trigger: p.trigger, 판단: p.decision, 판단방식: p.decisionMethod, 실행: p.action, 결과: p.result, KPI_전: p.kpiBefore.map((k) => `${k.label} ${k.value}`).join(" / "), KPI_후: p.kpiAfter.map((k) => `${k.label} ${k.value}`).join(" / "), 데이터출처: p.dataSource, 상태: p.status, 확정시각: p.resultConfirmedAt ?? "", 기록자: p.actorName })) },
     { name: "고객행동_일별", file: "customer_events_daily", desc: "고객 화면 행동 일별 건수 (익명 집계, 개인정보 없음)", rows: () => {
       const byDay = new Map<string, Record<string, number>>();
-      for (const e of s.customerEvents) { const d = e.createdAt.slice(0, 10); const row = byDay.get(d) ?? {}; row[EVENT_LABEL[e.eventType]] = (row[EVENT_LABEL[e.eventType]] ?? 0) + 1; byDay.set(d, row); }
+      for (const e of s.customerEvents) { const d = kstDay(e.createdAt); const row = byDay.get(d) ?? {}; row[EVENT_LABEL[e.eventType]] = (row[EVENT_LABEL[e.eventType]] ?? 0) + 1; byDay.set(d, row); }
       return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([d, r]) => ({ 날짜: d, ...r }));
     } },
   ];

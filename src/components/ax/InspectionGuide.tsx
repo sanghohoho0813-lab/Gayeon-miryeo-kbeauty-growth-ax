@@ -62,6 +62,7 @@ export function InspectionGuide() {
           <Link href="/ax/system" className="btn-secondary !min-h-[40px] text-[0.86rem]">공개 전 점검</Link>
           <Link href="/ax/business" className="btn-secondary !min-h-[40px] text-[0.86rem]">사업화 실적 자료 인쇄</Link>
           <Link href="/ax/reports/weekly" className="btn-secondary !min-h-[40px] text-[0.86rem]">주간 리포트 인쇄</Link>
+          <Link href="/ax/reports/pack" className="btn-secondary !min-h-[40px] text-[0.86rem]">12주 Evidence Pack</Link>
         </div>
       </DataCard>
 

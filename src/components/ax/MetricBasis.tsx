@@ -51,16 +51,30 @@ export function MetricBasisButton() {
   );
 }
 
-function BasisDrawer({ keys, active, onActive, onClose }: { keys: MetricKey[]; active: MetricKey | null; onActive: (k: MetricKey | null) => void; onClose: () => void }) {
+/** 월별 실적 화면 — 고른 달의 매출·매출총이익과 받을 돈의 근거 (PASS 46, R-48). 화면 자체가 대표·관리자 전용 */
+export function MonthBasisButton({ month }: { month: string }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<MetricKey | null>(null);
+  return (
+    <>
+      <button type="button" className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[0.84rem] font-semibold text-ink-soft hover:bg-surface-muted" onClick={() => { setActive(null); setOpen(true); }} data-testid="basis-open">
+        <ListTree size={15} aria-hidden /> 숫자 근거
+      </button>
+      {open && <BasisDrawer keys={["monthRevenue", "grossProfit", "receivables"]} month={month} active={active} onActive={setActive} onClose={() => setOpen(false)} intro="이 달의 매출·매출총이익과 지금 받을 돈이 어떤 기록을 어떻게 센 값인지 보여 줍니다. 원본 행을 CSV로 받아 더하면 같은 숫자가 나옵니다." />}
+    </>
+  );
+}
+
+function BasisDrawer({ keys, month, active, onActive, onClose, intro }: { keys: MetricKey[]; month?: string; active: MetricKey | null; onActive: (k: MetricKey | null) => void; onClose: () => void; intro?: string }) {
   const m = useModel();
-  const list = useMemo(() => keys.map((k) => buildMetricBasis(m, k)), [m, keys]);
+  const list = useMemo(() => keys.map((k) => buildMetricBasis(m, k, month)), [m, keys, month]);
   return (
     <Drawer open onClose={onClose} title="숫자 근거">
       <div data-testid="basis-drawer">
-        <p className="text-[0.9rem] text-ink-soft">대시보드의 핵심 숫자가 어떤 기록을 어떻게 센 값인지 보여 줍니다. 원본 행을 CSV로 받아 더하면 같은 숫자가 나옵니다.</p>
+        <p className="text-[0.9rem] text-ink-soft">{intro ?? "대시보드의 핵심 숫자가 어떤 기록을 어떻게 센 값인지 보여 줍니다. 원본 행을 CSV로 받아 더하면 같은 숫자가 나옵니다."}</p>
         {!isLive && <p className="mt-2 rounded-lg px-3 py-2 text-[0.84rem] font-semibold" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO 데이터 — 시연용 예시이며 실제 실적이 아닙니다.</p>}
         <ul className="mt-4 space-y-2.5">
-          {list.map((b) => <BasisItem key={b.key} b={b} open={active === b.key} onToggle={() => onActive(active === b.key ? null : b.key)} today={m.today} />)}
+          {list.map((b) => <BasisItem key={b.key} b={b} open={active === b.key} onToggle={() => onActive(active === b.key ? null : b.key)} today={m.today} month={month} />)}
         </ul>
         {keys.length < METRIC_KEYS.length && <p className="mt-3 text-[0.82rem] text-ink-soft">매출·이익·받을 돈의 근거는 대표·관리자만 볼 수 있습니다.</p>}
       </div>
@@ -68,7 +82,7 @@ function BasisDrawer({ keys, active, onActive, onClose }: { keys: MetricKey[]; a
   );
 }
 
-function BasisItem({ b, open, onToggle, today }: { b: MetricBasis; open: boolean; onToggle: () => void; today: string }) {
+function BasisItem({ b, open, onToggle, today, month }: { b: MetricBasis; open: boolean; onToggle: () => void; today: string; month?: string }) {
   const panel = `basis-panel-${b.key}`;
   return (
     <li className="rounded-xl border" style={{ borderColor: "var(--border)" }} data-testid={`basis-${b.key}`} data-value={b.value}>
@@ -113,7 +127,7 @@ function BasisItem({ b, open, onToggle, today }: { b: MetricBasis; open: boolean
             )}
           </dl>
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-secondary !min-h-[40px] text-[0.86rem]" disabled={b.rows.length === 0} onClick={() => { downloadCSV(`miryeo_basis_${FILE[b.key]}_${today}${isLive ? "" : "_DEMO"}.csv`, b.rows); toast(`${b.rowLabel}을 받았습니다`); }} data-testid="basis-csv">
+            <button type="button" className="btn-secondary !min-h-[40px] text-[0.86rem]" disabled={b.rows.length === 0} onClick={() => { downloadCSV(`miryeo_basis_${FILE[b.key]}${month && (b.key === "monthRevenue" || b.key === "grossProfit") && month !== today.slice(0, 7) ? `_${month}` : ""}_${today}${isLive ? "" : "_DEMO"}.csv`, b.rows); toast(`${b.rowLabel}을 받았습니다`); }} data-testid="basis-csv">
               <Download size={15} aria-hidden /> 원본 행 CSV <span className="tabular font-normal text-ink-soft">{b.rowLabel}</span>
             </button>
             <button type="button" className="btn-ghost !min-h-[40px] text-[0.86rem]" onClick={async () => { const ok = await copyText(basisText(b, { demo: !isLive })); toast(ok ? "근거 글을 복사했습니다" : "복사하지 못했습니다", ok ? "success" : "error"); }} data-testid="basis-copy">

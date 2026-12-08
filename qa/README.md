@@ -16,6 +16,8 @@ PASS 35부터는 다시 만든 검수를 이 폴더에 두고, 회차마다 `pas
 | `stability.mjs` | 안정화 검수 (PASS 41·42, D-146 ~ D-152) — 빌드한 날과 다른 날(가짜 시계)에 열기 · 자정 넘김 · 차트·화면 묶음 실패 · 손상된 저장값 · 같은 순간 두 번 누름 · 새 버전 알림 · 이 브라우저의 오류 기록 |
 | `run-all.mjs` | 전체 검수 한 번에 (`npm run qa`) — 단위 → 브라우저 검수(동시에 2개) → 성능(혼자). 결과 표와 실패한 줄을 보여 준다 |
 | `pass44.mjs` | PASS 44 검수 — 숫자 근거: 근거의 값 = 대시보드 카드의 글 · 내려받은 CSV 합 = 값 · 주소로 바로 열기 · 권한 · 390 · axe (D-159) |
+| `pass45.mjs` | PASS 45 검수 — 12주 Evidence Pack: Pilot 시작일을 월요일로 두고 Pack의 주별 숫자 = 주간 리포트의 같은 주 · KPI 비교·Baseline · Proof 목록 · CSV · 인쇄 · 직원 권한 · 390 · axe (D-160) |
+| `pass46.mjs` | PASS 46 검수 — 월별 실적 숫자 근거(고른 달: 값 = 카드 · CSV 합 = 값 · 기간 그 달) · 착수 일정 'D-0' 없음·'마감 지남' 칩은 어제 이전만, 표·목록 두 화면 폭 (D-161) |
 | `numbers.mjs` | 숫자 대조 (PASS 43, D-154 ~ D-156) — 자료를 바꿔 가며(채널 끄기·막 팔리기 시작한 상품·판매 없는 상품·입력 지연·미래 날짜·이번 달 입력 전) 화면 사이 같은 숫자·라벨대로 센 값인지 |
 | `load-ts.mjs` | 단위 검수용 — `src/lib`의 순수 계산 모듈을 그 자리에서 옮겨 불러온다 (가져오기 경로를 따라감) |
 | `perf.mjs` | 첫 화면 성능 — 화면별 첫 로드 JS 크기·차트·Supabase 포함 여부·기준선, 휴대폰 조건 FCP·LCP·CLS·TBT (PASS 38, D-139 ~ D-141). `PERF_ONLY=size`면 크기만 |
@@ -23,6 +25,9 @@ PASS 35부터는 다시 만든 검수를 이 폴더에 두고, 회차마다 `pas
 | `unit37.mjs` | 단위 — 지난 확인 이후 비교 (`src/lib/since-last.ts`, 브라우저 불필요) |
 | `unit39.mjs` | 단위 — Demo 실데이터 백업 상태 (`src/lib/backup-status.ts`, 브라우저 불필요) |
 | `unit44.mjs` | 단위 — 숫자 근거(`metric-basis.ts`): 근거 값 = 화면 값 = 원본 행 합을 여러 자료로 (PASS 44, D-159) |
+| `unit45.mjs` | 단위 — 12주 Evidence Pack(`evidence-pack.ts`): 주차·주별 KPI·비교 구간·Baseline 변화·Proof·고객·참여·출처·Live 60일·Pilot 미지정·시작 전·12주 지남·CSV (PASS 45, D-160) |
+| `unit46.mjs` | 단위 — 착수 마감 '오늘 마감'·월 단위 채널 유예·월별 숫자 근거 + 기록 시각의 한국 날짜(`kstDay`) (PASS 46, D-161 · D-162) |
+| `unit47.mjs` | 단위 — Live Evidence Pack 고객 행동 12주 불러오기: 흉내 낸 Supabase(한 번에 1,000행)로 나눠 받기·합치기 (PASS 47, D-163) |
 | `unit43.mjs` | 단위 — 핵심 계산을 손으로 계산한 기댓값과 대조: 성장률·신규·판매속도·재고 상태·추천 생산량·채널·KPI·월별·월 목표·사업화 자료·사후 성과·파일 값 읽기·나눠 받기 (PASS 43, D-154 ~ D-158) |
 | `unit41.mjs` | 단위 — 다음 자정까지(`date.ts`) · 묶음 오류 판별·한 번만 새로고침(`chunk-error.ts`) · 고객 저장값 정리(`beauty-store.ts`) · 새 버전 판별(`build-version.ts`) · 오류 기록(`error-log.ts`) |
 
@@ -40,6 +45,9 @@ node qa/unit39.mjs
 node qa/unit41.mjs
 node qa/unit43.mjs
 node qa/unit44.mjs
+node qa/unit45.mjs
+node qa/unit46.mjs
+node qa/unit47.mjs
 node qa/sweep.mjs
 AXE_PATH=… node qa/a11y.mjs
 AXE_PATH=… node qa/pass35.mjs
@@ -50,9 +58,12 @@ AXE_PATH=… node qa/pass40.mjs
 AXE_PATH=… node qa/stability.mjs
 node qa/numbers.mjs
 AXE_PATH=… node qa/pass44.mjs
+AXE_PATH=… node qa/pass45.mjs
+AXE_PATH=… node qa/pass46.mjs
 node qa/perf.mjs
 ```
 - 계산식·기간·라벨을 고치면 `unit43`과 `numbers`를 함께 돌린다. 시연 자료는 12개월이 꽉 차 있어, 새 상품·첫 몇 주·입력 지연에서만 나오는 결함은 시연 화면으로는 안 보인다(D-154).
+- 기록 시각('…T…Z')을 날짜로 쓸 때는 앞 10글자를 자르지 말고 `kstDay`를 쓴다 — 자르면 한국 0시~9시 기록이 하루 전이 된다(D-162). 이 결함은 한국 0시 30분에 돈 `pass36`에서만 보였다.
 - 화면 점검(`sweep`)은 **빌드한 날에만 돌리면 날짜가 같아서** 날짜 결함을 못 잡는다(D-146). 날짜·시간에 기대는 화면을 고치면 `stability`를 함께 돌린다.
 - 모두 Demo 모드(브라우저 저장)에서 돈다. 검수 중 저장한 값은 그 브라우저 문맥에만 남는다.
 - Live(Supabase) 흐름은 `supabase/tests/live-e2e/run.sh` (SETUP.md §E).

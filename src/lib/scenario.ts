@@ -55,7 +55,9 @@ export function planView(product: Product, mm: ProductMetrics, plan: PlanBasis, 
   };
 }
 
-export const deadlineLabel = (d: number | null) => (d == null ? "-" : d <= 0 ? "마감 지남" : `D-${d}`);
+/** 생산 착수 마감 표기 (PASS 46, D-161) — 마감일이 오늘이면 '오늘 마감'(아직 지나지 않음), 어제 이전이면 '마감 지남'.
+    예전에는 오늘도 '마감 지남'이라 오늘 착수하면 되는 상품이 이미 늦은 것처럼 보였다. 정산 연체(기한 당일은 연체 아님)와 같은 기준 */
+export const deadlineLabel = (d: number | null) => (d == null ? "-" : d < 0 ? "마감 지남" : d === 0 ? "오늘 마감" : `D-${d}`);
 
 /** 현재 → 바꾼 조건 비교 문장 (사람이 판단할 근거, 자동 실행 없음) */
 export function compareSentences(base: PlanView, next: PlanView, sc: Scenario, product: Product): string[] {
@@ -78,7 +80,7 @@ export function compareSentences(base: PlanView, next: PlanView, sc: Scenario, p
     const n = (v: number) => (v > 0 ? `${v.toLocaleString()}개` : "불필요");
     out.push(`추천 생산량 ${n(base.recommendedOrder)} → ${n(next.recommendedOrder)}.`);
   }
-  if (next.daysToDeadline != null && next.daysToDeadline <= 0) out.push("이 조건이라면 지금 생산 검토가 필요합니다.");
+  if (next.daysToDeadline != null && next.daysToDeadline <= 0) out.push(next.daysToDeadline === 0 ? "이 조건이라면 오늘 생산을 시작해야 합니다." : "이 조건이라면 지금 생산 검토가 필요합니다.");
   else if (next.daysToDeadline != null && next.daysToDeadline <= 14) out.push("2주 안에 생산 여부를 정해야 합니다.");
   return out;
 }
