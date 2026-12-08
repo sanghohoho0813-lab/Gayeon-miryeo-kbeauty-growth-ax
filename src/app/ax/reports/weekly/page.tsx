@@ -17,7 +17,7 @@ import { addDaysISO, daysBetween, formatDateKR, formatDateTimeKR } from "@/lib/d
 import { formatKRW } from "@/lib/analytics";
 import { formatChange, formatKpiValue, inDateRange, measureMoneyKpis, PROOF_TYPE_LABEL, weekRange } from "@/lib/evidence";
 import type { KpiSnapshot } from "@/lib/types";
-import { resolveActorRole } from "@/lib/evidence-pack";
+import { buildEvidencePack, MILESTONE_STATE_LABEL, pilotMilestones, resolveActorRole } from "@/lib/evidence-pack";
 
 /* 주간 Evidence 리포트 — 시스템에 기록된 사실만 집계. 인쇄(PDF 저장)용 레이아웃. */
 
@@ -29,6 +29,8 @@ function Inner() {
   const anchor = /^\d{4}-\d{2}-\d{2}$/.test(params.get("w") ?? "") ? params.get("w")! : m.today;
   const r = weekRange(anchor);
   const isCurrent = r.to >= m.today;
+  // 12주 계획 판정 (PASS 56, D-172) — 이번 주 화면에만, 오늘 기준. 지난 주 리포트에 지금 판정을 섞지 않는다
+  const stages = isCurrent && m.snapshot.org.pilotStartedOn && daysBetween(m.snapshot.org.pilotStartedOn, m.today) >= 0 ? pilotMilestones(m.snapshot, buildEvidencePack(m.snapshot, m.today, isLive), m.today) : null;
   const s = m.snapshot;
   const fin = can(role, "view_financials");
   const go = (d: string) => router.replace(`/ax/reports/weekly?w=${d}`, { scroll: false });
@@ -95,6 +97,7 @@ function Inner() {
           {!isLive && <p className="mt-3 rounded-lg p-2.5 text-[0.84rem] font-semibold" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO 데이터 — 시연용이며 실증 자료로 사용할 수 없습니다.</p>}
         </header>
 
+        {isCurrent && stages && <p className="mt-4 rounded-lg bg-surface-muted px-3.5 py-2.5 text-[0.86rem]" data-testid="weekly-milestones"><b>12주 계획 판정 (오늘 기준)</b> — {stages.map((x) => `${x.title} ${MILESTONE_STATE_LABEL[x.state]}`).join(" · ")}<span className="text-ink-soft"> — 지난 주를 열면 보이지 않습니다(판정은 지금 기록 기준)</span></p>}
         {isCurrent && <div className="mt-6 print-break-avoid"><BriefingCard compact /></div>}
 
         <Section n={1} title="이번 주 운영 요약">
