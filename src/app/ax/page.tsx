@@ -25,7 +25,7 @@ import { AgingMiniBar } from "@/components/ax/AgingBar";
 import { CalendarRange, Presentation, Wallet } from "lucide-react";
 import { useModel } from "@/components/providers/DataProvider";
 import { BackupNudge } from "@/components/ax/BackupNudge";
-import { daysBetween, formatDateKR, formatDateTimeKR } from "@/lib/date";
+import { daysBetween, formatDateKR, formatDateTimeKR, periodLabel } from "@/lib/date";
 import { parseSnapshot, sinceLines, takeSnapshot, type SeenSnapshot, type SinceInput } from "@/lib/since-last";
 import { useSession } from "@/components/providers/SessionProvider";
 import { can } from "@/lib/permissions";
@@ -44,7 +44,7 @@ export default function DashboardPage() {
   if (products.length === 0) {
     return (
       <>
-        <PageHeader title="오늘의 Growth Dashboard" actions={<DataFreshness />} />
+        <PageHeader title="대시보드" actions={<DataFreshness />} />
         <EmptyState title="아직 등록된 상품이 없습니다" desc="첫 실제 상품 1~2개와 재고·판매를 입력하면 대시보드가 계산됩니다. 판매 파일 하나로 바로 시작할 수 있습니다." action={<Link href="/ax/data" className="btn-primary">판매 파일로 시작</Link>} />
       </>
     );
@@ -65,7 +65,7 @@ export default function DashboardPage() {
   /* 화면 순서 (PASS 12): 핵심 숫자 → 오늘 먼저 할 일 + 브리핑 → 분석(탭 하나) — 길이 절반, 판단에 필요한 것부터 */
   return (
     <div>
-      <PageHeader title="오늘의 Growth Dashboard" description="핵심 숫자와 오늘 먼저 할 일. 분석 기준: 최근 4주 vs 이전 4주." actions={<><Link href="/ax/present" className="btn-secondary !min-h-[40px] !px-3 text-[0.86rem]" data-testid="open-present" aria-label="보고 모드"><Presentation size={16} aria-hidden /> 보고<span className="hidden @md:inline"> 모드</span></Link><DataFreshness /></>} />
+      <PageHeader title="대시보드" description="핵심 숫자와 오늘 먼저 할 일. 분석 기준: 최근 4주 vs 이전 4주." actions={<><Link href="/ax/present" className="btn-secondary !min-h-[40px] !px-3 text-[0.86rem]" data-testid="open-present" aria-label="보고 모드"><Presentation size={16} aria-hidden /> 보고<span className="hidden @md:inline"> 모드</span></Link><DataFreshness /></>} />
       {daysBetween(m.salesAsOf, m.today) >= 2 && (
         <p className="-mt-2 mb-3 flex items-center gap-1 text-[0.86rem] text-ink-soft" data-testid="sales-asof">
           판매 입력 {formatDateKR(m.salesAsOf)}까지 — &lsquo;최근 4주&rsquo;는 그날까지로 계산
@@ -81,15 +81,15 @@ export default function DashboardPage() {
       <section aria-label="핵심 숫자" className="ax-card p-2 @md:p-2.5" data-tour="kpis">
         <div className="grid gap-y-1 @5xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] @5xl:divide-x" style={{ borderColor: "var(--border)" }}>
         <div className="min-w-0">
-        <div className="flex items-center justify-between gap-2 px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft"><span>최근 4주<span className="font-semibold @md:hidden"> · 증감은 이전 4주 대비</span></span><Suspense fallback={null}><MetricBasisButton /></Suspense></div>
+        <div className="flex items-center justify-between gap-2 px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft"><span className="tabular" data-testid="header-period">최근 4주 · <span className="@md:hidden">{periodLabel(m.salesAsOf ?? m.today).replace(/\d{4}\./g, "")}</span><span className="hidden @md:inline">{periodLabel(m.salesAsOf ?? m.today)}</span></span><Suspense fallback={null}><MetricBasisButton /></Suspense></div>
         <div className="grid grid-cols-2 @3xl:grid-cols-4">
           {fin ? (
             <KpiCard bare label="매출" value={kpis.revenue28} format={formatKRW} icon={<Banknote />} iconTone="#3B82F6" sub={kpis.revenueGrowth == null && kpis.revenue28 > 0 ? "이전 4주 비교는 판매 기록 8주부터" : undefined} trend={kpis.revenueGrowth} trendLabel="이전 4주 대비" href="/ax/channels" spark={{ data: spark.revenue, label: sparkLabel("매출", spark.revenue) }} />
           ) : (
             <KpiCard bare label="처리할 Action" value={openActions.length} format={(v) => `${Math.round(v)}건`} icon={<ListChecks />} iconTone="#5965D8" sub="오늘의 Mission 포함" href="/ax/growth" />
           )}
-          <KpiCard bare label="등록 SKU" value={kpis.totalSku} format={(v) => `${Math.round(v)}개`} icon={<Tags />} iconTone="#7C5CE7" sub={`성장 ${kpis.growingSku} · 부진 ${kpis.decliningSku}`} href="/ax/products" />
-          <KpiCard bare label="재고 위험 SKU" value={kpis.stockRiskSku} format={(v) => `${Math.round(v)}개`} icon={<AlertTriangle />} iconTone="#D99016" sub={`과잉 ${kpis.overStockSku}개 별도`} href={kpis.stockRiskSku > 0 ? "/ax/products?tab=inventory&status=%EC%9C%84%ED%97%98" : "/ax/products?tab=inventory"} />
+          <KpiCard bare label="등록 SKU" value={kpis.totalSku} format={(v) => `${Math.round(v)}개`} icon={<Tags />} iconTone="#7C5CE7" href="/ax/products" />
+          <KpiCard bare label="재고 위험 SKU" value={kpis.stockRiskSku} format={(v) => `${Math.round(v)}개`} icon={<AlertTriangle />} iconTone="#D99016" href={kpis.stockRiskSku > 0 ? "/ax/products?tab=inventory&status=%EC%9C%84%ED%97%98" : "/ax/products?tab=inventory"} />
           {fin ? (
             <KpiCard bare label="B2B·수출" value={kpis.b2bExportRevenue28} format={formatKRW} icon={<Globe2 />} iconTone="#148C8C" trend={kpis.b2bExportGrowth} trendLabel="이전 4주 대비" href="/ax/channels?tab=b2b" spark={{ data: spark.be, label: sparkLabel("B2B·수출", spark.be) }} />
           ) : (
@@ -105,8 +105,8 @@ export default function DashboardPage() {
 
       <div className="mt-5 grid gap-5 @4xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] @4xl:items-start [&>*]:min-w-0">
         <DataCard
-          title={<>오늘 먼저 할 일 <span className="ml-1 text-[0.86rem] font-semibold text-ink-soft">열린 Action {openActions.length}건</span></>}
-          action={<SeeAllLink href="/ax/growth" label="AI Growth Center" />}
+          title={<>오늘 먼저 할 일 <span className="ml-1 text-[0.86rem] font-semibold text-ink-soft" data-testid="open-count" title="열린 Action 수">{openActions.length}건</span></>}
+          action={<SeeAllLink href="/ax/growth" label="전체" />}
           tourId="missions"
         >
           {m.missions.length === 0 ? (
@@ -118,20 +118,15 @@ export default function DashboardPage() {
           )}
           {openActions.length > m.missions.length && (
             <Link href="/ax/growth" className="mt-3 inline-flex min-h-[40px] items-center gap-1 rounded-lg px-1.5 text-[0.88rem] font-semibold text-ink-soft hover:bg-surface-muted hover:text-ink">
-              나머지 {openActions.length - m.missions.length}건은 AI Growth Center에서 <ChevronRight size={15} aria-hidden />
+              나머지 {openActions.length - m.missions.length}건 보기 <ChevronRight size={15} aria-hidden />
             </Link>
           )}
         </DataCard>
-        <BriefingCard limit={5} />
+        <BriefingCard limit={3} />
       </div>
 
       <DashboardAnalysis fin={fin} />
 
-      <Link href="/ax/why" className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-1 py-2 text-[0.9rem] text-ink-soft hover:text-ink">
-        <Lightbulb size={17} style={{ color: "var(--grp-ax)" }} aria-hidden />
-        <span><b className="font-semibold">왜 이 AX를 만들었나요?</b> 기획의도 — 흩어진 데이터 → 판단 → 실행 → 실증</span>
-        <ChevronRight size={15} aria-hidden />
-      </Link>
 
       <ActionDrawer action={open} onClose={() => setOpen(null)} nav={{ ids: m.missions.map((x) => x.id), onGo: setOpen }} />
     </div>
@@ -152,7 +147,12 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
   const [tab, setTabState] = useState<AnalysisTab>(() => {
     try { const v = localStorage.getItem(ANALYSIS_KEY) as AnalysisTab | null; return v && tabs.some((t) => t.id === v) ? v : "growth"; } catch { return "growth"; }
   });
+  // PASS 58 (D-174): 분석은 처음에 접어 둔다 — 한 번 펼치면 이 브라우저에 기억 (탭 이름 = 펼침, 'off'·없음 = 접힘)
+  const [open, setOpen] = useState<boolean>(() => {
+    try { const v = localStorage.getItem(ANALYSIS_KEY); return !!v && tabs.some((t) => t.id === v); } catch { return false; }
+  });
   const setTab = (t: AnalysisTab) => { setTabState(t); try { localStorage.setItem(ANALYSIS_KEY, t); } catch { /* 저장 안 돼도 동작 */ } };
+  const toggle = () => { const next = !open; setOpen(next); try { localStorage.setItem(ANALYSIS_KEY, next ? tab : "off"); } catch { /* noop */ } };
   const current = tabs.some((t) => t.id === tab) ? tab : "growth";
   const products = m.snapshot.products;
   const { customer } = m;
@@ -168,9 +168,13 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
 
   return (
     <section className="ax-card mt-5 min-w-0 p-4 @md:p-5 @3xl:p-6" aria-labelledby="dash-analysis-title" data-testid="dash-analysis">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="dash-analysis-title" className="text-[1.08rem] font-bold @md:text-[1.15rem] @3xl:text-[1.25rem]">분석 <span className="text-[0.86rem] font-semibold text-ink-soft">최근 4주</span></h2>
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${open ? "mb-3" : ""}`}>
+        <h2 id="dash-analysis-title" className="text-[1.08rem] font-bold @md:text-[1.15rem] @3xl:text-[1.25rem]">분석 <span className="text-[0.86rem] font-semibold text-ink-soft">제품 성장 · 재고 · 채널 · 고객</span></h2>
+        <button type="button" className="btn-secondary !min-h-[40px] !px-3.5 text-[0.88rem]" aria-expanded={open} aria-controls="dash-analysis-body" onClick={toggle} data-testid="analysis-toggle">
+          {open ? "접기" : "펼치기"} <ChevronRight size={15} className={open ? "-rotate-90" : "rotate-90"} aria-hidden />
+        </button>
       </div>
+      {open && <div id="dash-analysis-body">
       <Tabs tabs={tabs} value={current} onChange={setTab} className="mb-4" panelId="dash-analysis-panel" label="분석 보기" fill />
       <div id="dash-analysis-panel" role="tabpanel" aria-labelledby={`dash-analysis-panel-tab-${current}`} tabIndex={0} className="outline-none">
         {current === "growth" && (
@@ -280,6 +284,7 @@ function DashboardAnalysis({ fin }: { fin: boolean }) {
           </div>
         )}
       </div>
+      </div>}
     </section>
   );
 }
@@ -301,8 +306,8 @@ function FinanceRow() {
     <div className="min-w-0 border-t pt-1 @5xl:border-t-0 @5xl:pl-1 @5xl:pt-0" style={{ borderColor: "var(--border)" }}>
     <div className="px-3 pt-1 text-[0.76rem] font-bold tracking-wide text-ink-soft" data-testid="finance-period">{noEntry ? "이번 달 (판매 입력 전)" : `이번 달 (${day}일까지)`}</div>
     <div className="grid grid-cols-2 @3xl:grid-cols-3 [&>*:last-child]:col-span-2 @3xl:[&>*:last-child]:col-span-1" data-testid="finance-row">
-      <KpiCard bare label="이번 달 매출" value={cur.revenue} format={formatKRW} icon={<CalendarRange />} iconTone="#2563EB" sub={noEntry ? "이번 달 판매가 아직 입력되지 않았습니다" : tp.rate != null ? `목표 대비 ${Math.round(tp.rate * 100)}% · 월 경과 ${Math.round(tp.elapsed * 100)}%` : `비교 기준 ${formatKRW(sp.revenue)} · 목표 미입력`} trend={noEntry ? null : change(cur.revenue, sp.revenue)} trendLabel={noEntry ? "이번 달 판매 입력 전" : `지난달 1~${spDay}일 대비`} href="/ax/monthly" />
-      <KpiCard bare label="매출총이익" value={cur.grossProfit} format={formatKRW} icon={<Banknote />} iconTone="#16A34A" sub={mr == null ? "원가 미입력" : <>이익률 {Math.round(mr * 100)}%<span className="hidden @md:inline"> · 원가 입력 제품 기준</span></>} trend={noEntry ? null : change(cur.grossProfit, sp.grossProfit)} trendLabel={noEntry ? "이번 달 판매 입력 전" : `지난달 1~${spDay}일 대비`} href="/ax/monthly" />
+      <KpiCard bare label="이번 달 매출" value={cur.revenue} format={formatKRW} icon={<CalendarRange />} iconTone="#2563EB" sub={noEntry ? "이번 달 판매가 아직 입력되지 않았습니다" : tp.rate != null ? `목표 대비 ${Math.round(tp.rate * 100)}%` : undefined} trend={noEntry ? null : change(cur.revenue, sp.revenue)} trendLabel={noEntry ? "이번 달 판매 입력 전" : `지난달 1~${spDay}일 대비`} href="/ax/monthly" />
+      <KpiCard bare label="매출총이익" value={cur.grossProfit} format={formatKRW} icon={<Banknote />} iconTone="#16A34A" sub={mr == null ? "원가 미입력" : `이익률 ${Math.round(mr * 100)}%`} trend={noEntry ? null : change(cur.grossProfit, sp.grossProfit)} trendLabel={noEntry ? "이번 달 판매 입력 전" : `지난달 1~${spDay}일 대비`} href="/ax/monthly" />
       <KpiCard bare label="받을 돈 (미수금)" value={rs.outstanding} format={formatKRW} icon={<Wallet />} iconTone={rs.overdueCount ? "#DC2626" : "#0F766E"} sub={rs.overdueCount ? `연체 ${rs.overdueCount}건 · ${formatKRW(rs.overdueAmount)}` : `${rs.openCount}건 · 연체 없음`} href="/ax/channels?tab=settlements" foot={<AgingMiniBar rows={receivableAging(m.snapshot.settlements, m.today)} />} />
     </div>
     </div>

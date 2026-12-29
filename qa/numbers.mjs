@@ -1,7 +1,7 @@
 // 숫자 대조 검수 (PASS 43, D-154 ~ D-156) — 같은 숫자는 화면이 달라도 같고, 라벨이 말하는 기간·조건대로 센 값인지
 //   자료를 바꿔 가며 본다: 시연 자료 그대로 · 채널 끄기 · 막 팔리기 시작한 상품 · 판매 없는 상품 · 입력이 이틀 밀림 · 미래 날짜 판매 · 이번 달 입력 전
 //   node qa/numbers.mjs
-import { chromium, check, summary, newCtx, watch, go } from "./lib.mjs";
+import { chromium, check, summary, newCtx, watch, go, openAnalysis } from "./lib.mjs";
 
 const DB = "miryeo-demo-db-v2";
 const browser = await chromium.launch();
@@ -37,6 +37,7 @@ const BAD = /null|undefined|NaN|Infinity/;
   const shown = Number(revenue.replace(/[^0-9.]/g, "")) * (revenue.includes("억") ? 1e8 : revenue.includes("만") ? 1e4 : 1);
   check("A 대시보드 '매출' = 판매 기록으로 직접 계산한 최근 4주 합 (표시 자릿수 안에서)", Math.abs(shown - rev28) <= (revenue.includes("억") ? 5e6 : 5e3), `${revenue} vs ${rev28}`);
   // 분석 탭 '재고 부족' 개수 = 재고 위험 SKU
+  await openAnalysis(p);
   await p.getByRole("tab", { name: /재고 위험/ }).click().catch(() => {}); await p.waitForTimeout(400);
   const zone = await p.evaluate(() => { const b = [...document.querySelectorAll("main .badge, main span")].find((e) => /^재고 부족 \d+$/.test(e.textContent.trim())); return b ? b.textContent.trim() : ""; });
   check("A 대시보드 '재고 위험 SKU N개' = 분석 '재고 부족 N'", zone === `재고 부족 ${parseInt(risk, 10)}`, `${risk} / ${zone}`);

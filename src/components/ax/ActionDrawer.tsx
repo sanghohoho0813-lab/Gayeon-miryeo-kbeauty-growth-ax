@@ -120,8 +120,6 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
     ) : undefined}>
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusBadge tone={ACTION_STATUS_TONE[a.status]}>{ACTION_STATUS_LABEL[a.status]}</StatusBadge>
-        <StatusBadge tone="neutral">{a.category}</StatusBadge>
-        <StatusBadge tone="primary">판단 방식: {a.decisionMethod}</StatusBadge>
         {wait != null && wait >= ACTION_WAIT_ALERT_DAYS && <StatusBadge tone="warning">{wait}일째 대기</StatusBadge>}
         {!isLive && <StatusBadge tone="warning">DEMO</StatusBadge>}
       </div>
@@ -136,14 +134,22 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
         ))}
       </ol>
 
+      {/* PASS 59 (D-175): 토스처럼 결론 먼저 — 할 일(권장 행동) 큰 글 → 왜(판단 한 줄) → 근거 숫자 → 나머지는 '자세히' */}
       <section className="mt-5">
-        <p className="text-[1rem] leading-relaxed">{a.judgement}</p>
-        <div className="mt-3 rounded-xl p-4" style={{ background: "var(--primary-soft)" }}>
-          <div className="flex items-center gap-1.5 text-[0.88rem] font-bold" style={{ color: "var(--primary)" }}><Sparkles size={15} aria-hidden /> 왜? — 근거 (사용 데이터)</div>
-          <ul className="mt-2 space-y-1 text-[0.9rem]">{a.evidence.map((e) => <li key={e}>· {e}</li>)}</ul>
-          <div className="mt-3 text-[0.88rem]"><span className="font-semibold">예상 영향:</span> {a.impact.join(" · ")}</div>
-          <div className="mt-1 text-[0.88rem]"><span className="font-semibold">권장 행동:</span> {a.recommendation}</div>
+        <div className="text-[0.8rem] font-semibold text-ink-soft">{a.category} · 할 일</div>
+        <p className="mt-1 text-[1.12rem] font-bold leading-snug tracking-[-0.02em]" data-testid="action-recommendation">{a.recommendation}</p>
+        <p className="mt-2 text-[0.94rem] leading-relaxed text-ink-soft">{a.judgement}</p>
+        <div className="mt-3 rounded-2xl p-3.5 @md:p-4" style={{ background: "var(--surface-muted)" }} data-testid="action-evidence">
+          <div className="flex items-center gap-1.5 text-[0.82rem] font-bold text-ink-soft"><Sparkles size={14} aria-hidden /> 근거 · {a.decisionMethod}</div>
+          <ul className="mt-1.5 space-y-1 text-[0.92rem]">{a.evidence.map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
+        <details className="group mt-2 text-[0.88rem]" data-testid="action-more">
+          <summary className="inline-flex min-h-[40px] cursor-pointer list-none items-center gap-1 font-semibold text-ink-soft [&::-webkit-details-marker]:hidden">자세히 <ChevronRight size={15} className="transition-transform group-open:rotate-90" aria-hidden /></summary>
+          <div className="mt-1 space-y-1">
+            <p><span className="font-semibold">예상 영향:</span> {a.impact.join(" · ")}</p>
+            <p><span className="font-semibold">판단 방식:</span> {a.decisionMethod} — 규칙으로 후보와 근거를 내고, 결정은 사람이 합니다.</p>
+          </div>
+        </details>
         {a.category === "생산" && product?.leadTimeDays != null && (
           // 생산 Action: 두 기간 비교 그림 + 조건 바꿔 보기 (PASS 21, D-076) — 지금 데이터 기준
           <div className="mt-2 rounded-xl border p-3.5" style={{ borderColor: "var(--border)" }} data-testid="action-coverbar">
@@ -166,10 +172,20 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
         )}
       </section>
 
-      <section className="mt-5 grid gap-2 @md:grid-cols-2">
-        <Snapshot title="KPI Before (승인 시점)" items={a.kpiBefore} />
-        <Snapshot title={a.status === "DONE" ? "KPI After (완료 시점)" : "현재 KPI"} items={a.status === "DONE" ? a.kpiAfter : current} />
-      </section>
+      {a.status === "DONE" ? (
+        <section className="mt-5 grid gap-2 @md:grid-cols-2">
+          <Snapshot title="KPI Before (승인 시점)" items={a.kpiBefore} />
+          <Snapshot title="KPI After (완료 시점)" items={a.kpiAfter} />
+        </section>
+      ) : (
+        <details className="group mt-4 rounded-2xl border px-3.5 py-1" style={{ borderColor: "var(--border)" }}>
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-[0.9rem] font-semibold [&::-webkit-details-marker]:hidden">KPI 기록 (승인 시점 · 지금) <ChevronRight size={15} className="text-ink-soft transition-transform group-open:rotate-90" aria-hidden /></summary>
+          <div className="grid gap-2 pb-3 @md:grid-cols-2">
+            <Snapshot title="KPI Before (승인 시점)" items={a.kpiBefore} />
+            <Snapshot title="현재 KPI" items={current} />
+          </div>
+        </details>
+      )}
       <ActionOutcomeView action={a} />
 
       {/* 상태별 조작 */}
@@ -187,8 +203,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
               >
                 <PlayCircle size={17} aria-hidden /> 승인하고 실행 시작
               </button>
-              <p className="mt-2 text-[0.8rem] text-ink-soft">승인 시점의 KPI가 Before로 저장됩니다.</p>
-            </div>
+                          </div>
           ) : (
             <p className="rounded-xl bg-surface-muted p-3 text-[0.9rem] text-ink-soft">승인·담당 지정은 대표/관리자 권한입니다. (현재: {ROLE_LABEL[role]})</p>
           )
@@ -284,8 +299,8 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
       </section>
 
       {/* 처리 이력 */}
-      <section className="mt-6">
-        <h3 className="text-[0.95rem] font-bold">처리 이력</h3>
+      <details className="group mt-5" data-testid="action-history">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[0.92rem] font-bold [&::-webkit-details-marker]:hidden"><h3 className="contents">처리 이력 <span className="font-semibold text-ink-soft">{events.length}건</span></h3> <ChevronRight size={15} className="text-ink-soft transition-transform group-open:rotate-90" aria-hidden /></summary>
         <ol className="mt-2 space-y-2 border-l-2 pl-4" style={{ borderColor: "var(--border)" }}>
           {events.map((e) => (
             <li key={e.id} className="text-[0.86rem]">
@@ -294,7 +309,7 @@ export function ActionDrawer({ action, onClose, nav }: { action: GrowthAction | 
             </li>
           ))}
         </ol>
-      </section>
+      </details>
     </Drawer>
   );
 }

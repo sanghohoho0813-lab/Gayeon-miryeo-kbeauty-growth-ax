@@ -77,8 +77,10 @@ for (const t of ["2026-11-30T23:58:00+09:00", "2027-01-01T00:05:00+09:00", "2028
 }
 
 // ───────── C. 차트 묶음 실패
+// 대시보드 차트는 '분석' 안에 있고 분석은 처음에 접혀 있다 (PASS 58, D-174) — 펼쳐 둔 상태(이 브라우저에 기억된 값)로 연다
+const chartCtx = async (w, route) => { const ctx = await newCtx(browser, w, 900); if (route === "/ax") await ctx.addInitScript(() => { try { localStorage.setItem("miryeo-dash-analysis", "growth"); } catch { /* noop */ } }); return ctx; };
 async function chartChunks(route) {
-  const ctx = await newCtx(browser, 1440, 900); const p = await ctx.newPage(); const res = [];
+  const ctx = await chartCtx(1440, route); const p = await ctx.newPage(); const res = [];
   p.on("response", (r) => { if (/\/_next\/static\/.*\.js/.test(r.url())) res.push(r); }); // 배포본은 /_next/static/immutable/chunks/ 아래
   await go(p, route, 900);
   const urls = [];
@@ -91,7 +93,7 @@ for (const [route, w] of [["/ax", 1440], ["/ax/monthly", 390]]) {
   check(`C ${route} 차트 묶음을 찾음`, urls.length > 0, String(urls.length));
   // (1) 한 번 실패 뒤 성공 → 저절로 그려짐
   {
-    const ctx = await newCtx(browser, w, 900); const p = await ctx.newPage(); const tried = new Set();
+    const ctx = await chartCtx(w, route); const p = await ctx.newPage(); const tried = new Set();
     await p.route((u) => urls.includes(u.toString()), (route_) => { const u = route_.request().url(); if (tried.has(u)) return route_.continue(); tried.add(u); return route_.abort(); });
     await go(p, route, 500);
     const drawn = await p.waitForSelector(".recharts-wrapper", { timeout: 8000 }).then(() => true).catch(() => false);
@@ -100,7 +102,7 @@ for (const [route, w] of [["/ax", 1440], ["/ax/monthly", 390]]) {
   }
   // (2) 계속 실패 → 화면은 그대로, 차트 자리만 안내 → 다시 시도
   {
-    const ctx = await newCtx(browser, w, 900); const p = await ctx.newPage(); let block = true;
+    const ctx = await chartCtx(w, route); const p = await ctx.newPage(); let block = true;
     await p.route((u) => urls.includes(u.toString()), (route_) => (block ? route_.abort() : route_.continue()));
     await go(p, route, 500);
     const failed = await p.waitForSelector('[data-testid="chart-failed"]', { timeout: 8000 }).then(() => true).catch(() => false);

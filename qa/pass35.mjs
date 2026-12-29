@@ -1,7 +1,7 @@
 // PASS 35 검수 — 생산 착수 일정 간단히 보기(D-127) · 협의 요청 글(D-128) · 서랍 입력 초점·저장 안 한 변경(D-129) ·
 //   대시보드 분석 탭·제목 줄바꿈(D-130) · 고객 제품 목록 조건 기억·검색 줄(D-131) · axe 7테마
 //   node qa/pass35.mjs   (AXE_PATH=…/axe-core/axe.min.js)
-import { chromium, check, summary, newCtx, watch, go, overflowX, axe, THEMES } from "./lib.mjs";
+import { chromium, check, summary, newCtx, watch, go, overflowX, axe, THEMES, openAnalysis } from "./lib.mjs";
 
 const browser = await chromium.launch();
 const errsAll = [];
@@ -163,7 +163,7 @@ const errsAll = [];
 /* ── D-130 대시보드 분석 탭 · 제목 줄바꿈 ── */
 for (const [w, h] of [[360, 780], [390, 844]]) {
   const ctx = await newCtx(browser, w, h); const p = await ctx.newPage(); errsAll.push(watch(p));
-  await go(p, "/ax");
+  await go(p, "/ax"); await openAnalysis(p);
   const tl = p.getByRole("tablist", { name: "분석 보기" });
   const fit = await tl.evaluate((el) => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('[role="tab"]')].every((t) => { const b = t.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5; }) && el.scrollWidth <= el.clientWidth + 1; });
   check(`${w} 분석 탭 4개 모두 보임 (넘김 없음)`, fit);
@@ -172,7 +172,7 @@ for (const [w, h] of [[360, 780], [390, 844]]) {
 }
 {
   const ctx = await newCtx(browser, 1440, 900); const p = await ctx.newPage(); errsAll.push(watch(p));
-  await go(p, "/ax");
+  await go(p, "/ax"); await openAnalysis(p);
   const widths = await p.getByRole("tablist", { name: "분석 보기" }).locator('[role="tab"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
   check("1440 분석 탭은 글자 너비 그대로 (늘리지 않음)", widths.every((x) => x < 160), widths.map(Math.round).join(","));
   check("제목 text-wrap: balance", await p.evaluate(() => getComputedStyle(document.querySelector("h2")).textWrap === "balance" || getComputedStyle(document.querySelector("h2")).textWrapStyle === "balance"));

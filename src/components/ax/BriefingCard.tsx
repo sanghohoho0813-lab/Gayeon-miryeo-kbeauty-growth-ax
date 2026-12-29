@@ -57,7 +57,6 @@ export function BriefingCard({ compact = false, limit }: { compact?: boolean; li
       title={<span className="flex items-center gap-2"><Newspaper size={19} style={{ color: "var(--primary)" }} aria-hidden /> {title}</span>}
       action={!compact && (
         <div className="flex flex-wrap items-center gap-2" data-print="hide">
-          <StatusBadge tone="neutral">RULE 요약</StatusBadge>
           <button className="btn-ghost !min-h-[36px] !px-2.5 text-[0.82rem]" onClick={() => void copy()} disabled={b.lines.length === 0} data-testid="briefing-copy" title="메신저·메일에 붙여 넣을 글로 복사">
             {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {copied ? "복사됨" : "글 복사"}
           </button>

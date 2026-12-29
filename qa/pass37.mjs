@@ -21,7 +21,7 @@ const ageBaseline = (p, key) => p.evaluate((k) => {
   check("첫 방문 — 카드 없음", await p.locator('[data-testid="since-last"]').count() === 0);
   const key = await SEEN(p);
   check("첫 방문 — 기준 저장", !!key, key);
-  const openN = num((await p.getByText(/열린 Action \d+건/).first().innerText()).match(/\d+/)[0]);
+  const openN = num((await p.locator('[data-testid="open-count"]').innerText()).match(/\d+/)[0]); // PASS 58: '열린 Action n건' → 'n건'
   const base = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
   check("기준의 열린 Action 수 = 화면의 열린 Action (RULE Action이 만들어진 뒤 상태)", base.openActions.length === openN, `${base.openActions.length} vs ${openN}`);
   await go(p, "/ax", 800);

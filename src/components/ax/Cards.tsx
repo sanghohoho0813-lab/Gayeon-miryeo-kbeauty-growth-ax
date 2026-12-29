@@ -80,7 +80,7 @@ export function KpiCard({
               {up ? "+" : ""}{Math.round(trend * 1000) / 10}%
             </span>
             {/* 묶음 패널의 좁은 칸(모바일)은 비교 기준을 패널 제목 줄에 한 번만 — 칸마다 두 줄로 감기지 않게 (PASS 30) */}
-            {trendLabel && <span className={`font-semibold ${bare ? "hidden @md:inline" : ""}`} style={{ color: up ? "var(--success)" : "var(--danger)" }}>{trendLabel}</span>}
+            {trendLabel && <span className={`text-ink-soft ${bare ? "hidden @md:inline" : ""}`}>{trendLabel}</span>}
           </span>
         )}
         {sub && <span className="text-ink-soft">{sub}</span>}
@@ -195,7 +195,6 @@ export const ACTION_STATUS_LABEL: Record<ActionStatus, string> = {
   DISMISSED: "보류·제외",
 };
 export const ACTION_STATUS_TONE: Record<ActionStatus, Tone> = { NEW: "info", REVIEWED: "primary", IN_PROGRESS: "warning", DONE: "success", DISMISSED: "neutral" };
-const PRIORITY_TONE = { 우선: "danger", 높음: "warning", 중간: "neutral" } as const;
 
 /* ---------- AI Insight Card ---------- */
 export function InsightCard({ title = "AI Growth Insight", method = "RULE", summary, evidence, action, compact = false }: { title?: string; method?: string; summary: string; evidence?: string[]; action?: ReactNode; compact?: boolean }) {
@@ -222,33 +221,29 @@ export function InsightCard({ title = "AI Growth Insight", method = "RULE", summ
   );
 }
 
-/* ---------- Action 컴팩트 행 (대시보드 '오늘 먼저 할 일'·Growth Center 목록) — 카드보다 2~3배 많이 한 화면에 ---------- */
+/* ---------- Action 행 (대시보드 '오늘 먼저 할 일'·Growth Center 목록) ----------
+   PASS 58 (D-174): 토스처럼 제목 한 줄 + 회색 한 줄. 꼬리표는 '우선'·대기·진행 상태처럼 판단에 필요한 것만,
+   카테고리·담당은 회색 줄에 글로. '오늘 먼저'·'담당 미지정'·'처리하기' 글은 순위 동그라미·화살표로 대신 */
 export function ActionRow({ action, onOpen, rank, today = false, waitDays }: { action: GrowthAction; onOpen: () => void; rank?: number; today?: boolean; waitDays?: number | null }) {
   const waiting = waitDays != null && waitDays >= ACTION_WAIT_ALERT_DAYS;
+  const meta = [action.category, action.assigneeName ? `담당 ${action.assigneeName}` : null].filter(Boolean).join(" · ");
   return (
-    <button onClick={onOpen} className="row-hover group flex w-full items-start gap-3 rounded-xl border p-3 text-left @md:p-3.5" style={{ borderColor: today ? "color-mix(in srgb, var(--primary) 35%, var(--border))" : "var(--border)" }} data-action-row={action.ruleKey}>
+    <button onClick={onOpen} className="row-hover group flex w-full items-center gap-3 rounded-2xl px-2.5 py-3 text-left @md:px-3" style={today ? { background: "color-mix(in srgb, var(--primary) 5%, transparent)" } : undefined} data-action-row={action.ruleKey}>
       {rank ? (
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[0.82rem] font-bold text-white" style={{ background: "var(--primary)" }} aria-hidden>{rank}</span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[0.85rem] font-bold text-white" style={{ background: "var(--primary)" }} aria-hidden>{rank}</span>
       ) : null}
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <StatusBadge tone={PRIORITY_TONE[action.priority]}>{action.priority}</StatusBadge>
-          {/* 대기 꼬리표가 붙으면 좁은 화면은 카테고리를 숨겨 꼬리표 한 줄 유지 (처리 창에는 항상 보임) */}
-          <span className={waiting ? "hidden @md:inline-flex" : "inline-flex"}><StatusBadge tone="neutral">{action.category}</StatusBadge></span>
-          <StatusBadge tone={ACTION_STATUS_TONE[action.status]}>{ACTION_STATUS_LABEL[action.status]}</StatusBadge>
+        {/* 꼬리표는 제목 앞에 글처럼 흘러 좁은 화면에서도 제목이 두 줄까지 보인다 */}
+        <span className="line-clamp-2 text-[1rem] font-bold leading-snug [&_.badge]:mr-1.5 [&_.badge]:align-[0.08em] [&_.badge]:!py-0 [&_.badge]:!text-[0.74rem]">
+          {action.priority === "우선" && <StatusBadge tone="danger">우선</StatusBadge>}
+          {action.status !== "NEW" && <StatusBadge tone={ACTION_STATUS_TONE[action.status]}>{ACTION_STATUS_LABEL[action.status]}</StatusBadge>}
           {/* 오래 기다린 Action (PASS 32, D-107) — 새 추천·검토 완료로 3일 이상 머물면 표시 */}
-          {waiting && <span data-wait-days={waitDays}><StatusBadge tone="warning">{waitDays}일째 대기</StatusBadge></span>}
-          {/* 좁은 화면은 순위 동그라미(1~3)가 '오늘 먼저'를 뜻하므로 꼬리표 생략 — 한 줄에 들어가게 (PASS 30) */}
-          {today && <span className={rank ? "hidden @md:inline-flex" : "inline-flex"}><StatusBadge tone="primary">오늘 먼저</StatusBadge></span>}
-          {/* 좁은 화면: '담당 미지정'은 숨겨 꼬리표가 한 줄에 들어가게 (담당자가 있으면 표시, 처리 창에서는 항상 보임 — PASS 30) */}
-          <span className={`text-[0.78rem] text-ink-soft ${action.assigneeName ? "" : "hidden @md:inline"}`}>{action.assigneeName ? `담당 ${action.assigneeName}` : "담당 미지정"}</span>
+          {waiting && <span data-wait-days={waitDays} className="contents"><StatusBadge tone="warning">{waitDays}일째 대기</StatusBadge></span>}
+          {action.title}
         </span>
-        <span className="mt-1 block text-[0.98rem] font-bold leading-snug">{action.title}</span>
-        <span className="mt-0.5 line-clamp-1 text-[0.86rem] leading-relaxed text-ink-soft" title={action.judgement}>{action.judgement}</span>
+        <span className="mt-0.5 line-clamp-1 text-[0.86rem] leading-relaxed text-ink-soft" title={action.judgement}>{meta}{meta ? " · " : ""}{action.judgement}</span>
       </span>
-      <span className="hidden shrink-0 items-center gap-0.5 self-center text-[0.86rem] font-semibold @md:inline-flex" style={{ color: "var(--primary)" }}>
-        처리하기 <ChevronRight size={15} aria-hidden />
-      </span>
+      <ChevronRight size={18} className="shrink-0 text-ink-soft opacity-60 transition-opacity group-hover:opacity-100" aria-hidden />
     </button>
   );
 }

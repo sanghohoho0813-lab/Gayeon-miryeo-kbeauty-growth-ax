@@ -45,8 +45,9 @@ export function MetricBasisButton() {
   };
   return (
     <>
-      <button type="button" className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[0.82rem] font-semibold text-ink-soft hover:bg-surface-muted" onClick={() => { setActive(null); setOpen(true); }} data-testid="basis-open">
-        <ListTree size={15} aria-hidden /> 숫자 근거
+      {/* 좁은 화면은 아이콘만 (머리줄이 세 줄로 감기지 않게, PASS 58) — 화면 읽기에는 '숫자 근거' 그대로 */}
+      <button type="button" className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[0.82rem] font-semibold text-ink-soft hover:bg-surface-muted" onClick={() => { setActive(null); setOpen(true); }} data-testid="basis-open" aria-label="숫자 근거">
+        <ListTree size={15} aria-hidden /> <span className="hidden @md:inline">숫자 근거</span>
       </button>
       {open && <BasisDrawer keys={keys} active={active} onActive={setActive} onClose={close} finNote={keys.length < METRIC_KEYS.length} />}
     </>

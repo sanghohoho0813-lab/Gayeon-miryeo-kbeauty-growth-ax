@@ -43,6 +43,12 @@ export async function go(page, path, wait = 700) {
   return r;
 }
 
+/** 대시보드 '분석'은 처음에 접혀 있다 (PASS 58, D-174) — 탭을 보는 검수는 먼저 펼친다. 펼침 버튼이 없으면 그대로 */
+export async function openAnalysis(page) {
+  const t = page.locator('[data-testid="analysis-toggle"][aria-expanded="false"]');
+  if (await t.count()) { await t.click(); await page.waitForTimeout(300); }
+}
+
 export const overflowX = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 /** axe-core (WCAG 2 A·AA) — AXE_PATH=…/axe-core/axe.min.js */

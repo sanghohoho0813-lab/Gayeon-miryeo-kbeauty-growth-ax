@@ -511,7 +511,7 @@ function ProductionSchedule() {
   return (
     <DataCard title="생산 착수 일정" className="mb-6"
       info={<>OEM 생산기간을 반영한 생산 시작 마감일입니다. 가용 재고(현재 + 입고 예정)가 버티는 기간이 생산기간 + 안전 {m.planning.safetyDays}일보다 짧아지기 전에 생산을 시작해야 품절 없이 입고됩니다. 마감이 가까운 순서이고, 막대는 두 기간을 같은 출발선(오늘)에서 비교한 것입니다. &lsquo;조건 바꿔 보기&rsquo;로 판매속도·추가 입고·생산기간을 바꿔 다시 계산해 볼 수 있습니다(저장 안 함).</>}
-      action={<div className="flex flex-wrap items-center gap-2"><Link href="/ax/settings#planning" className="btn-ghost !min-h-[40px] !px-2.5 text-[0.84rem]" data-testid="planning-link">기준값: 안전 {m.planning.safetyDays}일·입고 후 {m.planning.coverDays}일·{m.planning.roundTo}개 단위</Link><Link href="/ax/data?tab=products" className="btn-secondary !min-h-[40px] text-[0.86rem]">생산기간 입력</Link></div>}>
+      action={<div className="flex flex-wrap items-center gap-2"><Link href="/ax/settings#planning" className="btn-ghost !min-h-[40px] !px-2.5 text-[0.84rem]" data-testid="planning-link" title={`안전 ${m.planning.safetyDays}일 · 입고 후 ${m.planning.coverDays}일 · ${m.planning.roundTo}개 단위`}>기준값</Link><Link href="/ax/data?tab=products" className="btn-secondary !min-h-[40px] text-[0.86rem]">생산기간 입력</Link></div>}>
       {all.length > 0 && (
         <div className="mb-3" data-testid="schedule-summary">
           <div className="chip-rail relative -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 @md:mx-0 @md:flex-wrap @md:px-0" role="group" aria-label="착수 마감 필터">
@@ -529,10 +529,10 @@ function ProductionSchedule() {
               );
             })}
           </div>
-          {urgent.length > 0 && <p className="tabular mt-2 text-[0.86rem]" data-testid="schedule-urgent">14일 안에 착수할 상품 <b>{urgent.length}개</b> · 추천 생산량 합계 <b>{urgentUnits.toLocaleString()}개</b> <span className="text-ink-soft">(진행 중인 생산이 있는 상품 제외)</span></p>}
+          {urgent.length > 0 && <p className="tabular mt-2 text-[0.9rem]" data-testid="schedule-urgent" title="진행 중인 생산이 있는 상품은 빼고 셉니다">14일 안에 착수할 상품 <b>{urgent.length}개</b> · 추천 합계 <b>{urgentUnits.toLocaleString()}개</b></p>}
           {groups.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="request-copy-row">
-              <span className="text-[0.8rem] text-ink-soft">협의 요청 글 <span className="hidden @md:inline">(메신저·메일용, 발주서 아님)</span></span>
+              <span className="text-[0.8rem] text-ink-soft">협의 요청 글 복사</span>
               {groups.map((g) => {
                 const done = copied === g.partner;
                 return (

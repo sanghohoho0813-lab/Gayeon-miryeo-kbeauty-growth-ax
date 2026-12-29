@@ -33,9 +33,10 @@ export function NavList({ onNavigate, dense = false }: { onNavigate?: () => void
                   >
                     {active && <span className="absolute -left-1 top-2.5 bottom-2.5 w-[3px] rounded-full" style={{ background: group.hue }} aria-hidden />}
                     {/* 목차(그룹)별 색 아이콘 칸 (PASS 26b, 사용자 요청) — 옅은 색 바탕 + 같은 색 테두리 + 색 아이콘, 선택된 메뉴는 조금 진하게 */}
+                    {/* PASS 57 (D-173): 색 칸 없이 단색 아이콘 — 선택된 메뉴만 그룹 색 */}
                     <span
-                      className={`flex shrink-0 items-center justify-center rounded-[8px] border transition-colors ${dense ? "h-7 w-7" : "h-8 w-8"}`}
-                      style={{ background: `color-mix(in srgb, ${group.hue} ${active ? 30 : 15}%, transparent)`, borderColor: `color-mix(in srgb, ${group.hue} ${active ? 55 : 32}%, transparent)`, color: `color-mix(in srgb, ${group.hue} 80%, var(--sidebar-icon-tint))` }}
+                      className={`flex shrink-0 items-center justify-center ${dense ? "h-7 w-7" : "h-8 w-8"}`}
+                      style={{ color: active ? `color-mix(in srgb, ${group.hue} 80%, var(--sidebar-icon-tint))` : "var(--sidebar-heading)" }}
                       aria-hidden
                     >
                       <item.icon size={dense ? 15 : 17} strokeWidth={2} />

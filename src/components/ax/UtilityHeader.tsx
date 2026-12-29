@@ -3,10 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, LogOut, Menu, MonitorSmartphone, Palette, RefreshCw, Settings, X } from "lucide-react";
+import { ChevronDown, ChevronRight, LogOut, Menu, MonitorSmartphone, RefreshCw, Settings, X } from "lucide-react";
 import { NavList } from "./Sidebar";
-import { ThemePickerPanel } from "./ThemePicker";
-import { LiveClock } from "./LiveClock";
 import { OPEN_DRAWER_EVENT } from "./MobileBottomNav";
 import { QuickJump, QuickJumpButton } from "./QuickJump";
 import { NotificationCenter } from "./NotificationCenter";
@@ -16,8 +14,7 @@ import { useSession } from "@/components/providers/SessionProvider";
 import { useData } from "@/components/providers/DataProvider";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { isLive } from "@/lib/config";
-import { formatDateTimeKR, periodLabel } from "@/lib/date";
-import { useToday } from "@/lib/use-today";
+import { formatDateTimeKR } from "@/lib/date";
 import type { Role } from "@/lib/types";
 
 function useClickOutside<T extends HTMLElement>(open: boolean, close: () => void) {
@@ -55,35 +52,37 @@ export function RoleMenu({ inline = false }: { inline?: boolean }) {
 
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="pressable flex min-h-[44px] items-center gap-2 rounded-xl px-1.5 hover:bg-surface-muted" data-tour="role">
+      {/* PASS 57 (D-173): 상단 막대는 검색·알림·이 버튼만 — 역할·화면 보기·새로고침·고객 화면·설정은 이 메뉴 안으로 */}
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="pressable flex min-h-[44px] items-center gap-2 rounded-xl px-1.5 hover:bg-surface-muted" data-tour="role" data-testid="profile-menu">
         <span className="flex h-9 w-9 items-center justify-center rounded-full text-[0.85rem] font-bold text-white" style={{ background: "var(--primary)" }} aria-hidden>
           {roleLabel.slice(0, 1)}
         </span>
-        <span className="sr-only @4xl:hidden">역할 메뉴: {roleLabel}</span>
-        <span className="hidden text-left leading-tight @4xl:block">
-          <span className="block text-[0.85rem] font-semibold">{roleLabel}{isLive ? "" : " (Demo)"}</span>
-          <span className="block max-w-[12rem] truncate text-[0.72rem] text-ink-soft">{isLive ? userEmail : "역할 바꿔 보기"}</span>
-        </span>
-        <ChevronDown size={15} className="text-ink-soft" aria-hidden />
+        <span className="sr-only @4xl:hidden">내 메뉴: {roleLabel}</span>
+        <span className="hidden text-[0.88rem] font-semibold @4xl:block">{roleLabel}{isLive ? "" : " (Demo)"}</span>
+        <ChevronDown size={15} className="hidden text-ink-soft @md:block" aria-hidden />
       </button>
       {open && (
-        <div className="ax-card modal-in absolute right-0 top-[52px] z-40 w-64 p-3">
+        <div className="ax-card modal-in absolute right-0 top-[52px] z-40 w-[17.5rem] p-2" style={{ boxShadow: "var(--shadow-card-hover)" }}>
           {!isLive ? (
-            <>
-              <div className="px-1 pb-2 text-[0.8rem] font-semibold text-ink-soft">Demo 역할 (메뉴·민감정보가 실제로 달라집니다)</div>
-              {roles.map((r) => (
-                <button key={r} onClick={() => { setDemoRole(r); setOpen(false); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-[0.92rem] hover:bg-surface-muted" aria-pressed={role === r}>
-                  {ROLE_LABEL[r]} <span className="text-[0.75rem] text-ink-soft">{r}</span>
-                </button>
-              ))}
-            </>
+            <div className="p-1.5">
+              <div className="px-1 pb-1.5 text-[0.78rem] font-semibold text-ink-soft">역할 바꿔 보기 (Demo)</div>
+              <div className="grid grid-cols-3 gap-1">
+                {roles.map((r) => (
+                  <button key={r} onClick={() => { setDemoRole(r); setOpen(false); }} aria-pressed={role === r} className="pressable min-h-[40px] rounded-lg text-[0.88rem] font-semibold" style={role === r ? { background: "var(--primary)", color: "#fff" } : { background: "var(--surface-muted)" }}>
+                    {ROLE_LABEL[r]}
+                  </button>
+                ))}
+              </div>
+            </div>
           ) : (
-            <>
-              <div className="px-2 pb-2 text-[0.85rem]"><div className="font-semibold">{userEmail}</div><div className="text-ink-soft">{roleReady ? `${ROLE_LABEL[role]} · ${role}` : "역할 확인 중"}</div></div>
-              <button onClick={async () => { await signOut(); router.replace("/login"); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-[0.92rem] hover:bg-surface-muted" style={{ color: "var(--danger)" }}>
-                <LogOut size={16} aria-hidden /> 로그아웃
-              </button>
-            </>
+            <div className="px-2.5 py-2 text-[0.85rem]"><div className="truncate font-semibold">{userEmail}</div><div className="text-ink-soft">{roleReady ? ROLE_LABEL[role] : "역할 확인 중"}</div></div>
+          )}
+          <div className="my-1 border-t" style={{ borderColor: "var(--border)" }} />
+          <MenuTools close={() => setOpen(false)} />
+          {isLive && (
+            <button onClick={async () => { await signOut(); router.replace("/login"); }} className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-2.5 text-[0.92rem] hover:bg-surface-muted" style={{ color: "var(--danger)" }}>
+              <LogOut size={17} aria-hidden /> 로그아웃
+            </button>
           )}
         </div>
       )}
@@ -91,14 +90,40 @@ export function RoleMenu({ inline = false }: { inline?: boolean }) {
   );
 }
 
+/** 내 메뉴 안의 도구 — 자주 쓰지 않아 상단 막대에서 뺀 것 (PASS 57) */
+function MenuTools({ close }: { close: () => void }) {
+  const { model, refresh } = useData();
+  const [spinning, setSpinning] = useState(false);
+  const row = "flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[0.92rem] font-medium hover:bg-surface-muted";
+  return (
+    <>
+      <Link href="/beauty" onClick={close} className={row} data-tour="surface"><MonitorSmartphone size={17} className="text-ink-soft" aria-hidden /><span className="flex-1">고객 화면 보기</span><ChevronRight size={15} className="text-ink-soft" aria-hidden /></Link>
+      <Link href="/ax/settings" onClick={close} className={row}><Settings size={17} className="text-ink-soft" aria-hidden /><span className="flex-1">설정 · 화면 색</span><ChevronRight size={15} className="text-ink-soft" aria-hidden /></Link>
+      <button
+        className={row}
+        title={model ? `마지막 불러오기 ${formatDateTimeKR(model.snapshot.loadedAt)}` : undefined}
+        onClick={async () => { setSpinning(true); await refresh(); setTimeout(() => setSpinning(false), 400); }}
+      >
+        <RefreshCw size={17} className={`text-ink-soft ${spinning ? "animate-spin" : ""}`} aria-hidden /><span className="flex-1">데이터 새로고침</span>
+      </button>
+      <DeviceSwitchRow />
+    </>
+  );
+}
+
+/** PC에서만: 모바일·나눠 보기 미리보기 (DeviceSwitch는 쓸 수 없는 화면에서 스스로 숨는다) */
+function DeviceSwitchRow() {
+  return (
+    <div className="hidden px-2.5 pb-1.5 pt-1 lg:block">
+      <div className="pb-1 text-[0.78rem] font-semibold text-ink-soft">화면 보기</div>
+      <DeviceSwitch labelClass="inline" />
+    </div>
+  );
+}
+
 export function UtilityHeader() {
   const pathname = usePathname();
-  const today = useToday(); // 빌드한 날이 아니라 여는 날 (D-146). 표시하는 4주는 숫자와 같은 판매 기준일까지 (PASS 43, D-155)
-  const { model, refresh } = useData();
-  const [themeOpen, setThemeOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [spinning, setSpinning] = useState(false);
-  const themeRef = useClickOutside<HTMLDivElement>(themeOpen, () => setThemeOpen(false));
 
   useEffect(() => setDrawerOpen(false), [pathname]);
   useEffect(() => {
@@ -107,55 +132,22 @@ export function UtilityHeader() {
     return () => window.removeEventListener(OPEN_DRAWER_EVENT, open);
   }, []);
 
+  /* PASS 57 (D-173): 토스처럼 간단히 — 왼쪽 로고(모바일)·DEMO 표시, 오른쪽 검색·알림·내 메뉴. 시계·분석 기준은 홈 핵심 숫자 머리줄로 */
   return (
-    <header data-print="hide" className="@container sticky top-0 z-20 border-b bg-surface/95 backdrop-blur" style={{ borderColor: "var(--border)" }}>
-      <div className="flex h-[64px] items-center gap-2 px-4 lg:px-8">
+    <header data-print="hide" className="@container sticky top-0 z-20 bg-bg/90 backdrop-blur">
+      <div className="flex h-[60px] items-center gap-1.5 px-4 lg:px-8">
         <button className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-muted lg:hidden" aria-label="메뉴 열기" onClick={() => setDrawerOpen(true)}>
           <Menu size={22} />
         </button>
         <Link href="/ax" className="font-display text-[1.1rem] font-bold lg:hidden">MIRYEO</Link>
-
-        <div className="ml-1 hidden @md:block"><LiveClock compact /></div>
-        <div className="ml-3 hidden rounded-xl border px-3 py-1.5 text-[0.8rem] @5xl:block" style={{ borderColor: "var(--border)" }}>
-          <span className="text-ink-soft">분석 기준</span> <span className="tabular font-semibold" data-testid="header-period">최근 4주 · {today ? periodLabel(model?.salesAsOf ?? today) : <span aria-hidden className="inline-block w-[21ch]" />}</span>
-        </div>
-        <span className="badge ml-1 hidden @2xl:inline-flex" style={isLive ? { background: "var(--success-soft)", color: "var(--success)" } : { background: "var(--warning-soft)", color: "var(--warning)" }}>
+        <span className="badge ml-1 hidden !px-2 !py-0.5 !text-[0.72rem] @md:inline-flex" style={isLive ? { background: "var(--success-soft)", color: "var(--success)" } : { background: "var(--warning-soft)", color: "var(--warning)" }}>
           {isLive ? "LIVE" : "DEMO"}
         </span>
 
         <div className="flex-1" />
 
         <QuickJumpButton />
-        <DeviceSwitch labelClass="hidden @5xl:inline" />
-
-        <button
-          className="hidden h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-muted @2xl:flex"
-          aria-label="데이터 새로고침"
-          title={model ? `마지막 불러오기 ${formatDateTimeKR(model.snapshot.loadedAt)}` : "새로고침"}
-          onClick={async () => { setSpinning(true); await refresh(); setTimeout(() => setSpinning(false), 400); }}
-        >
-          <RefreshCw size={19} className={spinning ? "animate-spin" : ""} />
-        </button>
-
         <NotificationCenter />
-
-        <div className="relative hidden @sm:block" ref={themeRef}>
-          <button className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-muted" aria-label="화면 색 고르기" aria-expanded={themeOpen} onClick={() => setThemeOpen((v) => !v)}>
-            <Palette size={20} />
-          </button>
-          {themeOpen && (
-            <div className="modal-in absolute right-0 top-[52px] z-40">
-              <ThemePickerPanel onClose={() => setThemeOpen(false)} />
-            </div>
-          )}
-        </div>
-
-        <Link href="/beauty" className="btn-secondary hidden !min-h-[40px] !px-3.5 text-[0.88rem] @4xl:inline-flex" data-tour="surface">
-          <MonitorSmartphone size={16} aria-hidden /> 고객 화면
-        </Link>
-        <Link href="/ax/settings" className="hidden h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-muted @2xl:flex" aria-label="설정">
-          <Settings size={20} />
-        </Link>
         <RoleMenu />
       </div>
 
@@ -179,9 +171,6 @@ export function UtilityHeader() {
               <button onClick={() => setDrawerOpen(false)} aria-label="닫기" className="flex h-11 w-11 items-center justify-center rounded-lg" style={{ color: "var(--sidebar-text)" }}>
                 <X size={22} />
               </button>
-            </div>
-            <div className="mb-4 rounded-xl p-3" style={{ background: "var(--sidebar-active-bg)", color: "var(--sidebar-text)" }}>
-              <LiveClock onDark />
             </div>
             <NavList onNavigate={() => setDrawerOpen(false)} />
             <Link href="/beauty" className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 font-semibold" style={{ background: "var(--sidebar-active-bg)", color: "var(--sidebar-active-text)" }}>

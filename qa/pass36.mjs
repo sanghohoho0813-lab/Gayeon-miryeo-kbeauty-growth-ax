@@ -1,7 +1,7 @@
 // PASS 36 검수 — 재고 간단히 보기(D-132) · 재고 한 번에 입력(D-133) · 좁은 화면 탭 두 줄(D-134) · 터치 대상(D-135) ·
 //   생산 착수 일정 간단히 행 둘째 줄(D-127 보완) · axe 7테마
 //   AXE_PATH=…/axe-core/axe.min.js node qa/pass36.mjs
-import { chromium, check, summary, newCtx, watch, go, overflowX, axe, THEMES } from "./lib.mjs";
+import { chromium, check, summary, newCtx, watch, go, overflowX, axe, THEMES, openAnalysis } from "./lib.mjs";
 
 const browser = await chromium.launch();
 const errsAll = [];
@@ -164,7 +164,7 @@ for (const [w, h] of [[360, 780], [390, 844]]) {
     check(`${w} ${r} 탭 ${res.n}개 모두 보임 (옆 넘김 없음)`, res.inside && res.noScroll, JSON.stringify(res));
     check(`${w} ${r} 탭 두 줄 이하 · 높이 42px 이상`, res.rows <= 2 && res.minH >= 42, JSON.stringify(res));
   }
-  await go(p, "/ax");
+  await go(p, "/ax"); await openAnalysis(p);
   const dash = await p.getByRole("tablist", { name: "분석 보기" }).evaluate((el) => new Set([...el.querySelectorAll('[role="tab"]')].map((t) => Math.round(t.getBoundingClientRect().top))).size);
   check(`${w} 대시보드 분석 탭은 한 줄 그대로 (D-130)`, dash === 1);
   await ctx.close();
