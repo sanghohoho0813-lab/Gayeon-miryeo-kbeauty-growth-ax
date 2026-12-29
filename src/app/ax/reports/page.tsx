@@ -28,6 +28,7 @@ const EV_TONE: Record<EvStatus, Tone> = { "기준값 필요": "warning", "확인
 const KIND_LABEL = { COST: "비용 KPI", REVENUE: "매출 KPI", SCALE: "확장 KPI" } as const;
 
 const MILESTONE_TONE: Record<MilestoneState, Tone> = { met: "success", late: "info", open: "primary", missed: "danger", upcoming: "neutral", unpiloted: "neutral" };
+// desc: 계획 설명 — PASS 58(D-176)부터 화면에 싣지 않는다. 판정 기준(milestones)이 같은 내용을 기록으로 말한다
 const PLAN = [
   { from: 0, to: 0, title: "Week 0", name: "기준값 잠금", desc: "실데이터 1~2종 입력 · KPI 측정방식 확정 · AX OWNER 지정" },
   { from: 1, to: 4, title: "Week 1~4", name: "도입 · 첫 증거", desc: "주 2회 이상 사용 · 첫 Proof Event 3건" },
@@ -78,7 +79,7 @@ export default function ReportsPage() {
       <PageHeader
         title="실증·Evidence"
         description="판단 → 실행 → 결과를 Proof Event로 남기고, 12주 동안 Operating / Enterprise Value Evidence를 축적합니다. Baseline이 없으면 개선률을 만들지 않습니다."
-        actions={<><Link href="/ax/reports/weekly" className="btn-secondary !min-h-[40px] text-[0.86rem]"><FileText size={15} aria-hidden /> 주간 리포트</Link><Link href="/ax/reports/pack" className="btn-secondary !min-h-[40px] text-[0.86rem]" data-testid="pack-link"><FileText size={15} aria-hidden /> 12주 Evidence Pack</Link><AiReadyButton spec={AI_SPECS.report} /><StatusBadge tone={isLive ? "success" : "warning"}>{isLive ? "LIVE" : "DEMO — 실증 자료로 사용 불가"}</StatusBadge></>}
+        actions={<><Link href="/ax/reports/weekly" className="btn-secondary !min-h-[40px] text-[0.86rem]"><FileText size={15} aria-hidden /> 주간 리포트</Link><Link href="/ax/reports/pack" className="btn-secondary !min-h-[40px] text-[0.86rem]" data-testid="pack-link"><FileText size={15} aria-hidden /> 12주 Evidence Pack</Link><AiReadyButton spec={AI_SPECS.report} /><span title={isLive ? undefined : "시연용 가상 자료라 실증 자료로 쓸 수 없습니다"}><StatusBadge tone={isLive ? "success" : "warning"}>{isLive ? "LIVE" : "DEMO · 실증 자료 아님"}</StatusBadge></span></>}
       />
 
       {/* 12주 실증 진행 — 단계 타임라인 + 증거 3종(Proof·기준값·책임자)을 한 카드로 (이전: 상태 카드 3장 + 계획 카드 따로) */}
@@ -98,7 +99,6 @@ export default function ReportsPage() {
                 <span className="block @3xl:mt-2">
                   <span className="text-[0.78rem] font-semibold text-ink-soft">{p.title}</span>
                   <span className="block font-bold leading-snug" style={state === "current" ? { color: "var(--primary)" } : undefined}>{p.name}{state === "current" && <span className="sr-only"> (현재 단계)</span>}</span>
-                  <span className="block text-[0.8rem] leading-snug text-ink-soft">{p.desc}</span>
                   <span className="mt-1.5 block text-[0.78rem] leading-snug" data-testid={`milestone-${milestones[i].key}`} data-state={milestones[i].state}>
                     <span className="font-semibold text-ink-soft">판정</span> {milestones[i].criterion}
                     <span className="mt-1 flex flex-wrap items-center gap-1.5"><StatusBadge tone={MILESTONE_TONE[milestones[i].state]}>{MILESTONE_STATE_LABEL[milestones[i].state]}</StatusBadge><span className="tabular text-ink-soft">{milestones[i].detail}{milestones[i].metOn && milestones[i].state !== "upcoming" ? ` · ${formatDateKR(milestones[i].metOn)}` : ""}</span></span>

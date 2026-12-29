@@ -66,8 +66,8 @@ function Inner() {
           <div className="-mb-1 flex justify-end"><MonthBasisButton month={sel.month} /></div>
           <div className="stagger grid grid-cols-2 gap-3 @md:gap-4 @4xl:grid-cols-4" data-testid="monthly-kpis">
             <KpiCard label={`${monthLabel(sel.month)} 매출`} value={sel.revenue} format={formatKRW} sub={noEntry ? "이번 달 판매가 아직 입력되지 않았습니다" : undefined} trend={cmp ? change(sel.revenue, cmp.revenue) : null} trendLabel={cmpLabel} />
-            <KpiCard label="매출총이익" value={sel.grossProfit} format={formatKRW} sub={coverage == null ? "-" : `원가 입력 매출 ${Math.round(coverage * 100)}% 기준`} trend={cmp ? change(sel.grossProfit, cmp.grossProfit) : null} trendLabel={cmpLabel} />
-            <KpiCard label="매출총이익률" value={(mr ?? 0) * 100} format={(v) => (mr == null ? "원가 미입력" : `${v.toFixed(1)}%`)} sub={coverage != null && coverage < 0.999 ? "(매출 − 수량×원가) ÷ 원가 입력 제품 매출" : "(매출 − 수량×원가) ÷ 매출"} />
+            <KpiCard label="매출총이익" value={sel.grossProfit} format={formatKRW} sub={coverage == null ? "-" : coverage < 0.999 ? `원가 입력 매출 ${Math.round(coverage * 100)}% 기준` : undefined} trend={cmp ? change(sel.grossProfit, cmp.grossProfit) : null} trendLabel={cmpLabel} />
+            <KpiCard label="매출총이익률" value={(mr ?? 0) * 100} format={(v) => (mr == null ? "원가 미입력" : `${v.toFixed(1)}%`)} sub={coverage != null && coverage < 0.999 ? "원가 입력 제품 매출 기준" : undefined} />
             <KpiCard label="받을 돈 (현재)" value={rs.outstanding} format={formatKRW} sub={rs.overdueCount ? `연체 ${rs.overdueCount}건 ${formatKRW(rs.overdueAmount)}` : "연체 없음"} href="/ax/channels?tab=settlements" />
           </div>
 
