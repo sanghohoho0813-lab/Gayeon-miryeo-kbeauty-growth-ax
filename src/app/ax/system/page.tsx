@@ -69,7 +69,7 @@ export default function SystemCheckPage() {
         description="시험버전을 공개하기 전에 연결·데이터베이스·보안·고객 화면 설정을 자동으로 확인합니다. 키·비밀번호 값은 표시하지 않습니다."
         actions={<button className="btn-secondary" onClick={() => void run()} disabled={busy}><RefreshCw size={16} aria-hidden className={busy ? "animate-spin" : ""} /> {busy ? "점검 중…" : "다시 점검"}</button>}
       />
-      {!isLive && <p className="mb-4 rounded-xl px-3 py-2 text-[0.86rem]" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO 모드 — 데이터베이스·보안 점검은 Live 연결 후 실행됩니다. 지금은 공개에 필요한 설정을 보여 줍니다.</p>}
+      {!isLive && <p className="mb-4 rounded-xl px-3 py-2 text-[0.86rem]" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO — 데이터베이스 점검은 Live 연결 후</p>}
 
       <DataCard>
         <div className="flex flex-wrap items-center justify-between gap-3" data-testid="readiness-summary" data-ready={s?.ready ? "1" : "0"}>
@@ -97,7 +97,9 @@ export default function SystemCheckPage() {
         const list = checks.filter((c) => c.group === g);
         if (!list.length) return null;
         // 확인이 필요한 항목만 펼쳐 두고, 정상 항목은 '정상 n건'으로 접는다 (PASS 21, D-075)
-        const attention = list.filter((c) => c.status !== "ok");
+        // PASS 59 (D-177): '참고' 항목도 '참고 n건'으로 접는다 — 문제·확인 필요만 펼쳐 둔다
+        const attention = list.filter((c) => c.status !== "ok" && c.status !== "info");
+        const info = list.filter((c) => c.status === "info");
         const ok = list.filter((c) => c.status === "ok");
         const row = (c: (typeof list)[number]) => {
           const I = ICON[c.status];
@@ -116,8 +118,13 @@ export default function SystemCheckPage() {
           <section key={g} className="mt-5">
             <h2 className="mb-2 text-[1.02rem] font-bold">{g}</h2>
             {attention.length > 0 && <ul className="space-y-2">{attention.map(row)}</ul>}
+            {info.length > 0 && (
+              <Fold summary={`참고 ${info.length}건`} className={attention.length ? "mt-1.5" : ""} testId={`info-${g}`}>
+                <ul className="space-y-2">{info.map(row)}</ul>
+              </Fold>
+            )}
             {ok.length > 0 && (
-              <Fold summary={`정상 ${ok.length}건`} className={attention.length ? "mt-1.5" : ""} testId={`ok-${g}`}>
+              <Fold summary={`정상 ${ok.length}건`} className={attention.length || info.length ? "mt-1.5" : ""} testId={`ok-${g}`}>
                 <ul className="space-y-2">{ok.map(row)}</ul>
               </Fold>
             )}

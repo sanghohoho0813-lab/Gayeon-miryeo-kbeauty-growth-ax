@@ -25,7 +25,7 @@ export default function StartGuidePage() {
   return (
     <div className="mx-auto max-w-[1000px]">
       <PageHeader title="실데이터 시작 가이드" description="Demo가 아닌 가연인터내셔널의 실제 데이터로 운영을 시작하는 순서입니다. 입력하면 자동으로 완료 표시됩니다. 지금 할 단계가 있는 주차만 펼쳐 둡니다." />
-      {!isLive && <p className="mb-4 rounded-xl px-3 py-2 text-[0.86rem]" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO 모드 — 시드 데이터는 완료로 세지 않고, 직접 입력한 항목만 반영합니다.</p>}
+      {!isLive && <p className="mb-4 rounded-xl px-3 py-2 text-[0.86rem]" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>DEMO — 직접 입력한 것만 완료로 셉니다</p>}
       <PracticeCard />
       <DataCard>
         <div className="flex flex-wrap items-end justify-between gap-3">

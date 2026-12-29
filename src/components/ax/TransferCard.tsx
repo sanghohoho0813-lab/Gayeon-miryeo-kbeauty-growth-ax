@@ -1,5 +1,6 @@
 "use client";
 
+import { Fold } from "./InfoTip";
 import { formatDateKR } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { DatabaseBackup, FileUp } from "lucide-react";
@@ -58,9 +59,9 @@ export function TransferCard() {
         <p className="text-[0.88rem] text-ink-soft">
           {isLive
             ? "Supabase 연결 전(Demo 주소)에 입력해 둔 실데이터 백업 파일을 여기서 한 번에 가져옵니다. 운영 데이터 백업 파일도 받을 수 있습니다."
-            : "Demo 주소에서 입력한 실데이터는 이 브라우저에만 저장됩니다. 백업 파일을 받아 두면 브라우저 데이터가 지워져도 복원할 수 있고, Supabase 연결 후 다시 입력하지 않고 그대로 옮길 수 있습니다."}
+            : "입력한 실데이터는 이 브라우저에만 있습니다. 백업 파일로 복원하거나 Supabase로 옮길 수 있습니다."}
         </p>
-        <p className="mt-1 text-[0.8rem] text-ink-soft">포함: 채널·상품·재고·판매·정산·월 매출 목표, Pilot 시작일·AX OWNER (Demo 시드 제외). 제외: 고객 개인정보·고객 행동·Action/Proof 이력·Baseline(운영 환경에서 다시 잠금).</p>
+        <Fold summary="백업에 들어가는 것" className="mt-1"><p className="text-[0.8rem] text-ink-soft">포함: 채널·상품·재고·판매·정산·월 매출 목표, Pilot 시작일·AX OWNER (Demo 시드 제외). 제외: 고객 개인정보·고객 행동·Action/Proof 이력·Baseline(운영 환경에서 다시 잠금).</p></Fold>
 
         <div className="mt-3 grid gap-3 @3xl:grid-cols-2">
           <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--border)" }}>

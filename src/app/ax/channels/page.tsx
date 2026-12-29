@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Globe2, Handshake, TrendingUp } from "lucide-react";
+import { ChevronRight, Globe2, Handshake, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/ax/PageHeader";
 import { DataCard, InsightCard, KpiCard, StatusBadge } from "@/components/ax/Cards";
 import { RankBars } from "@/components/ax/RankBars";
@@ -86,18 +86,30 @@ function Analysis() {
       )}
       <DataCard title="채널별 상세">
         {narrow ? (
-          <ul className="space-y-2.5" data-testid="channel-cards">
+          <ul className="space-y-2" data-testid="channel-cards">
             {byRevenue.map((r) => (
-              <li key={r.channel.id} className="rounded-xl border p-3" style={{ borderColor: "var(--border)" }} data-channel-card={r.channel.id}>
-                <div className="flex items-start justify-between gap-2"><span className="font-semibold leading-snug">{r.channel.name}</span><StatusBadge tone="neutral">{r.channel.type}</StatusBadge></div>
-                <dl className="tabular mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-[0.88rem]">
-                  <div><dt className="text-[0.76rem] text-ink-soft">최근 4주 매출</dt><dd className="font-semibold">{formatKRW(r.recentRevenue)} <span className="text-[0.78rem] font-normal text-ink-soft">({total > 0 ? Math.round((r.recentRevenue / total) * 100) : 0}%)</span></dd></div>
-                  <div><dt className="text-[0.76rem] text-ink-soft">이전 4주 대비</dt><dd className="font-semibold" style={{ color: !r.comparable ? "var(--text-secondary)" : r.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{r.comparable ? formatPct(r.growthRate) : r.recentRevenue > 0 ? "신규" : "-"}</dd></div>
-                  <div><dt className="text-[0.76rem] text-ink-soft">판매 수량</dt><dd>{r.recentUnits.toLocaleString()}개</dd></div>
-                  <div><dt className="text-[0.76rem] text-ink-soft">평균 할인율</dt><dd>{Math.round(r.channel.avgDiscountRate * 100)}%</dd></div>
-                  <div className="col-span-2"><dt className="text-[0.76rem] text-ink-soft">판매 입력</dt><dd><InputBasis id={r.channel.id} /></dd></div>
-                </dl>
-                <p className="mt-2 text-[0.8rem] text-ink-soft">주요 SKU: {r.topProductIds.map((id) => m.productById.get(id)?.name ?? "-").join(", ") || "-"}</p>
+              <li key={r.channel.id} data-channel-card={r.channel.id}>
+                {/* PASS 59 (D-177): 좁은 화면은 이름·유형·매출·증감 한 줄, 나머지(수량·할인율·입력·주요 SKU)는 눌러서 펼침 — 위 '채널 비교'와 같은 숫자를 두 번 길게 쓰지 않게 */}
+                <details className="group rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)" }}>
+                  <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold leading-snug">{r.channel.name}</span>
+                      <span className="text-[0.78rem] text-ink-soft">{r.channel.type}</span>
+                    </span>
+                    <span className="tabular shrink-0 text-right">
+                      <span className="block font-semibold">{formatKRW(r.recentRevenue)}</span>
+                      <span className="block text-[0.8rem] font-semibold" style={{ color: !r.comparable ? "var(--text-secondary)" : r.growthRate >= 0 ? "var(--success)" : "var(--danger)" }}>{r.comparable ? formatPct(r.growthRate) : r.recentRevenue > 0 ? "신규" : "-"}</span>
+                    </span>
+                    <ChevronRight size={16} className="shrink-0 text-ink-soft transition-transform group-open:rotate-90" aria-hidden />
+                  </summary>
+                  <dl className="tabular mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-2 text-[0.88rem]" style={{ borderColor: "var(--border)" }}>
+                    <div><dt className="text-[0.76rem] text-ink-soft">매출 비중</dt><dd>{total > 0 ? Math.round((r.recentRevenue / total) * 100) : 0}%</dd></div>
+                    <div><dt className="text-[0.76rem] text-ink-soft">판매 수량</dt><dd>{r.recentUnits.toLocaleString()}개</dd></div>
+                    <div><dt className="text-[0.76rem] text-ink-soft">평균 할인율</dt><dd>{Math.round(r.channel.avgDiscountRate * 100)}%</dd></div>
+                    <div><dt className="text-[0.76rem] text-ink-soft">판매 입력</dt><dd><InputBasis id={r.channel.id} /></dd></div>
+                    <div className="col-span-2"><dt className="text-[0.76rem] text-ink-soft">주요 SKU</dt><dd className="text-ink-soft">{r.topProductIds.map((id) => m.productById.get(id)?.name ?? "-").join(", ") || "-"}</dd></div>
+                  </dl>
+                </details>
               </li>
             ))}
           </ul>

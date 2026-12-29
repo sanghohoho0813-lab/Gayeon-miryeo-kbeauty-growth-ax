@@ -67,7 +67,7 @@ export function BusinessReportView() {
   return (
     <div>
       <div data-print="hide" className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[0.88rem] text-ink-soft">정책자금·보증·벤처 신청서의 매출·판로·운영 실적 근거로 첨부합니다. 숫자는 모두 시스템 기록에서 계산되며, 회사 개요·재무제표·인증은 원본 서류를 사용합니다.</p>
+        <p className="text-[0.88rem] text-ink-soft" title="회사 개요·재무제표·인증은 원본 서류를 사용합니다">신청서에 첨부하는 실적 근거 — 숫자는 모두 시스템 기록에서 계산합니다.</p>
         <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label="자료 기간" className="flex gap-1 rounded-xl border bg-surface p-1" style={{ borderColor: "var(--border)" }}>
             {REPORT_PERIODS.map((x) => (

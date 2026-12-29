@@ -196,27 +196,33 @@ export const ACTION_STATUS_LABEL: Record<ActionStatus, string> = {
 };
 export const ACTION_STATUS_TONE: Record<ActionStatus, Tone> = { NEW: "info", REVIEWED: "primary", IN_PROGRESS: "warning", DONE: "success", DISMISSED: "neutral" };
 
-/* ---------- AI Insight Card ---------- */
+/* ---------- AI Insight Card ----------
+   PASS 59 (D-177): 결론 한 문단만 보이고 근거 목록은 '근거 n개'로 접는다 (인쇄에는 펼쳐 싣는다) */
 export function InsightCard({ title = "AI Growth Insight", method = "RULE", summary, evidence, action, compact = false }: { title?: string; method?: string; summary: string; evidence?: string[]; action?: ReactNode; compact?: boolean }) {
   return (
-    <div className="rounded-2xl border p-5" style={{ background: "var(--primary-soft)", borderColor: "var(--border)" }}>
-      <div className="flex flex-wrap items-center gap-2 text-[0.95rem] font-bold" style={{ color: "var(--primary)" }}>
-        <Sparkles size={17} aria-hidden />
+    <div className="rounded-2xl p-4 @md:p-5" style={{ background: "var(--surface-muted)" }} data-testid="insight-card">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9rem] font-bold">
+        <Sparkles size={16} style={{ color: "var(--accent)" }} aria-hidden />
         {title}
-        <span className="badge" style={{ background: "var(--surface)", color: "var(--text-secondary)" }}>{method} 기반</span>
+        <span className="text-[0.76rem] font-semibold text-ink-soft">{method} 기반</span>
       </div>
-      <p className={`mt-2.5 leading-relaxed ${compact ? "text-[0.95rem]" : "text-[1rem]"}`}>{summary}</p>
+      <p className={`mt-2 leading-relaxed ${compact ? "text-[0.95rem]" : "text-[1rem]"}`}>{summary}</p>
       {evidence && evidence.length > 0 && (
-        <ul className="mt-3 space-y-1 text-[0.9rem] text-ink-soft">
-          {evidence.map((e) => (
-            <li key={e} className="flex items-start gap-1.5">
-              <span className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--accent)" }} aria-hidden />
-              {e}
-            </li>
-          ))}
-        </ul>
+        <details className="group mt-1.5">
+          <summary className="inline-flex min-h-[36px] cursor-pointer list-none items-center gap-1 text-[0.84rem] font-semibold text-ink-soft [&::-webkit-details-marker]:hidden">
+            근거 {evidence.length}개 <ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden />
+          </summary>
+          <ul className="mt-1 space-y-1 text-[0.88rem] text-ink-soft">
+            {evidence.map((e) => (
+              <li key={e} className="flex items-start gap-1.5">
+                <span className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--accent)" }} aria-hidden />
+                {e}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

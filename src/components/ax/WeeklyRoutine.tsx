@@ -24,7 +24,8 @@ export function WeeklyRoutineList({ print = false }: { print?: boolean }) {
                 {!print && !x.done && <Link href={x.href} className="inline-flex min-h-[32px] items-center px-1 text-[0.82rem] font-semibold underline print:hidden" style={{ color: "var(--primary)" }} aria-label={`처리하기: ${x.title}`}>처리하기</Link>}
               </div>
               <p className="break-any text-[0.86rem]">{x.detail}</p>
-              <p className="text-[0.78rem] text-ink-soft">기준: {x.rule}</p>
+              {/* PASS 59 (D-177): 기준은 확인이 필요한 항목에만 (정상 항목은 제목·상태 한 줄). 인쇄에는 모두 싣는다 */}
+              {(print || !x.done) && <p className="text-[0.78rem] text-ink-soft">기준: {x.rule}</p>}
             </div>
           </li>
         ))}

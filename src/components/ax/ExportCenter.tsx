@@ -42,8 +42,8 @@ export function ExportCenter() {
         {items.map((it) => {
           const allowed = !it.perm || can(role, it.perm);
           return (
-            <li key={it.name} className="flex items-center justify-between gap-3 rounded-xl border p-4" style={{ borderColor: "var(--border)" }}>
-              <span className="min-w-0"><span className="block font-semibold">{it.name.replace(/_/g, " ")}</span><span className="text-[0.84rem] text-ink-soft">{allowed ? it.desc : "대표·관리자 권한"}</span></span>
+            <li key={it.name} className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3" style={{ borderColor: "var(--border)" }}>
+              <span className="min-w-0"><span className="block font-semibold">{it.name.replace(/_/g, " ")}</span><span className="line-clamp-1 text-[0.84rem] text-ink-soft" title={allowed ? it.desc : undefined}>{allowed ? it.desc : "대표·관리자 권한"}</span></span>
               <ExportButton name={it.name} file={it.file} rows={it.rows} label="내보내기" disabled={!allowed} />
             </li>
           );

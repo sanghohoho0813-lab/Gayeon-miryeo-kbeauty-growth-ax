@@ -126,7 +126,7 @@ export default function ReportsPage() {
               <><span className="block text-[1.15rem] font-bold leading-snug">{axOwner}</span><span className="text-[0.82rem] text-ink-soft">주 1회 Evidence 점검</span></>
             ) : (
               <>
-                <span className="block text-[1.15rem] font-bold leading-snug" style={{ color: "var(--warning)" }}>미지정 <span className="text-[0.78rem] font-semibold">(REQUIRED / UNASSIGNED)</span></span>
+                <span className="block text-[1.15rem] font-bold leading-snug" style={{ color: "var(--warning)" }}>미지정</span>
                 {can(role, "manage_org") ? <Link href="/ax/settings#pilot" className="inline-flex min-h-[32px] items-center gap-1 text-[0.84rem] font-semibold" style={{ color: "var(--primary)" }}>지정하기 <ArrowRight size={14} aria-hidden /></Link> : <span className="text-[0.82rem] text-ink-soft">대표가 지정합니다</span>}
               </>
             )}
@@ -148,13 +148,13 @@ export default function ReportsPage() {
                     <dt className="text-ink-soft">기준값</dt>
                     {k.baseline ? (
                       <dd className="text-right"><span className="tabular font-semibold">{formatKpiValue(k.baseline.value, k.unit)}</span><span className="block text-[0.78rem] text-ink-soft">{k.baseline.periodFrom ? `${formatDateKR(k.baseline.periodFrom)}~${formatDateKR(k.baseline.periodTo)} · ` : ""}{BASELINE_SOURCE_LABEL[k.baseline.source]}</span></dd>
-                    ) : <dd className="text-right font-semibold" style={{ color: "var(--warning)" }}>미입력<span className="block text-[0.74rem]">REQUIRED / UNKNOWN</span></dd>}
+                    ) : <dd className="text-right font-semibold" style={{ color: "var(--warning)" }}>미입력</dd>}
                   </div>
                   <div className="flex justify-between gap-2"><dt className="text-ink-soft">현재 (최근 28일)</dt><dd className="text-right"><span className="tabular font-semibold">{formatKpiValue(k.current, k.unit)}</span><span className="block text-[0.78rem] text-ink-soft">{k.sampleLabel}</span></dd></div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-ink-soft">기준값 대비</dt>
                     <dd className="tabular text-right font-semibold" style={k.change ? { color: k.change.improved ? "var(--success)" : "var(--danger)" } : undefined}>
-                      {k.change ? `${formatChange(k.change, k.unit)} ${k.change.improved ? "개선" : "악화"}` : <span className="font-normal text-ink-soft">{k.baseline ? "측정값 대기" : "Baseline 잠금 후 표시"}</span>}
+                      {k.change ? `${formatChange(k.change, k.unit)} ${k.change.improved ? "개선" : "악화"}` : <span className="font-normal text-ink-soft">{k.baseline ? "측정값 대기" : "-"}</span>}
                     </dd>
                   </div>
                 </dl>

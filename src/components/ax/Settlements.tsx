@@ -79,6 +79,7 @@ export function Settlements() {
       <div ref={listRef} className="scroll-mt-24">
       <DataCard
         title="정산 내역"
+        info={<>연체된 받을 돈은 AI Growth Center에 &lsquo;연체 미수금 회수&rsquo; Action으로 올라갑니다. 금액은 입력한 청구·입금 기록 기준입니다.</>}
         action={
           <div className="flex flex-wrap gap-2">
             <ExportButton name="정산_미수금" file="settlements" rows={list.map((s) => ({ 구분: SETTLEMENT_KIND_LABEL[s.kind], 거래처: s.counterparty, 내용: s.description ?? "", 청구액: s.amount, 입금액: s.paidAmount, 잔액: outstanding(s), 청구일: s.issuedOn, 입금기한: s.dueOn ?? "", 입금일: s.paidOn ?? "", 상태: SETTLEMENT_STATUS_LABEL[s.status], 연체일수: overdueDays(s, m.today) }))} />
@@ -166,7 +167,6 @@ export function Settlements() {
             </table>
           </div>
         )}
-        <p className="mt-3 text-[0.8rem] text-ink-soft">연체된 받을 돈은 AI Growth Center에 &lsquo;연체 미수금 회수&rsquo; Action으로 올라갑니다. 금액은 입력한 청구·입금 기록 기준입니다.</p>
       </DataCard>
       </div>
 

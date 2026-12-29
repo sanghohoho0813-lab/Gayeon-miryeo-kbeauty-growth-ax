@@ -1,5 +1,6 @@
 "use client";
 
+import { Fold } from "./InfoTip";
 import { useMemo, useState } from "react";
 import { Download, FileUp } from "lucide-react";
 import { DataCard, StatusBadge } from "./Cards";
@@ -52,7 +53,8 @@ export function ProductImport() {
 
   return (
     <DataCard title="상품 일괄 등록 (CSV · 엑셀)" className="mt-6" action={<a href="/samples/products_template.csv" download className="btn-secondary !min-h-[40px] text-[0.86rem]"><Download size={15} aria-hidden /> 상품 템플릿</a>}>
-      <p className="mb-3 text-[0.88rem] text-ink-soft">SKU가 이미 있으면 파일에 값이 있는 항목만 바꾸고, 빈 칸은 기존 값을 유지합니다 (예: SKU·생산기간 두 열만 있는 파일로 생산기간만 입력, SKU·재고 열로 재고 현황만 입력). 효능·인증 문구는 입력하지 않습니다 (피부 고민은 추천 분류일 뿐입니다).</p>
+      <p className="text-[0.88rem] text-ink-soft">있는 SKU는 파일에 값이 있는 칸만 바뀝니다.</p>
+      <Fold summary="예시와 주의" className="mb-2"><p className="text-[0.84rem] text-ink-soft">빈 칸은 기존 값을 유지합니다 (예: SKU·생산기간 두 열만 있는 파일로 생산기간만 입력, SKU·재고 열로 재고 현황만 입력). 효능·인증 문구는 입력하지 않습니다 (피부 고민은 추천 분류일 뿐입니다).</p></Fold>
       <label className="flex min-h-[100px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-5 text-center transition-colors hover:bg-surface-muted" style={{ borderColor: "var(--border)" }}>
         <FileUp size={24} className="text-ink-soft" aria-hidden />
         <span className="break-all font-semibold">{fileName || "상품 목록 파일 선택 (.csv, .xlsx)"}</span>
