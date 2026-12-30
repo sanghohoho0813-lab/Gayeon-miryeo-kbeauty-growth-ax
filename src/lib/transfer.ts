@@ -1,6 +1,6 @@
 import type { DataSnapshot, DataSource } from "./data/source";
 import { uuidv4 } from "./data/source";
-import type { Channel, Inventory, MonthlyTarget, PlanningSettings, Product, ProductCategory, SalesRecord, Settlement, SettlementKind, SettlementStatus, SkinConcern, Texture } from "./types";
+import type { Channel, DemandSignal, Inventory, MonthlyTarget, PlanningSettings, Product, ProductCategory, SalesRecord, Settlement, SettlementKind, SettlementStatus, SkinConcern, Texture } from "./types";
 import { planningPatch, resolvePlanning } from "./planning";
 import { realScope } from "./start-guide";
 import { isPracticeName, isPracticeSku } from "./practice-kit";
@@ -31,9 +31,11 @@ export interface TransferFile {
   settlements: Settlement[];
   /** PASS 10 추가 (없어도 되는 필드 — 이전 백업 파일 호환) */
   monthlyTargets?: MonthlyTarget[];
+  /** PASS 60 추가 — 국가별 수요(직접 입력한 것만, 시연 자료 제외). 없어도 되는 필드 */
+  demandSignals?: DemandSignal[];
 }
 
-export interface TransferSummary { channels: number; products: number; inventory: number; sales: number; settlements: number; targets: number; skippedDemoSales: number; /** 샘플 자료 연습 데이터(연습 모드 전체, SAMPLE-·샘플 이름) — 백업하지 않음 */ skippedPractice: number }
+export interface TransferSummary { channels: number; products: number; inventory: number; sales: number; settlements: number; targets: number; /** 국가별 수요 (PASS 60) */ demand?: number; skippedDemoSales: number; /** 샘플 자료 연습 데이터(연습 모드 전체, SAMPLE-·샘플 이름) — 백업하지 않음 */ skippedPractice: number }
 
 /** 내보낼 실데이터. Demo 상품에 대한 판매는 빼고(시연용), 실판매가 쓴 Demo 채널은 함께 넣는다 (이름은 가져온 뒤 바꿀 수 있음). */
 export function buildTransfer(s: DataSnapshot, mode: "demo" | "live", now = new Date().toISOString()): { file: TransferFile; summary: TransferSummary } {
@@ -69,8 +71,11 @@ export function buildTransfer(s: DataSnapshot, mode: "demo" | "live", now = new 
     sales,
     settlements: real.settlements,
     monthlyTargets: (practice ? [] : s.monthlyTargets ?? []).map((t) => ({ month: t.month, revenueTarget: t.revenueTarget, note: t.note ?? null })),
+    // 국가별 수요 — 시연 자료(demo-dm-)는 빼고, 옮기는 상품의 수요만 (PASS 60)
+    demandSignals: (practice ? [] : s.demandSignals ?? []).filter((d) => !d.id.startsWith("demo-dm-") && productIds.has(d.productId))
+      .map((d) => ({ id: d.id, country: d.country, productId: d.productId, kind: d.kind, quantity: d.quantity, dueOn: d.dueOn, counterparty: d.counterparty ?? null, note: d.note ?? null, status: d.status, createdAt: d.createdAt })),
   };
-  return { file, summary: { channels: channels.length, products: real.products.length, inventory: real.inventory.length, sales: sales.length, settlements: real.settlements.length, targets: file.monthlyTargets!.length, skippedDemoSales: salesAll.length - sales.length, skippedPractice: skippedPracticeAll } };
+  return { file, summary: { channels: channels.length, products: real.products.length, inventory: real.inventory.length, sales: sales.length, settlements: real.settlements.length, targets: file.monthlyTargets!.length, demand: file.demandSignals!.length, skippedDemoSales: salesAll.length - sales.length, skippedPractice: skippedPracticeAll } };
 }
 
 /* ---------- 파일 검사 ---------- */
@@ -80,6 +85,8 @@ const CONCERNS: SkinConcern[] = ["수분", "진정", "탄력", "피부결", "광
 const TEXTURES: Texture[] = ["가벼움", "중간", "리치"];
 const S_KINDS: SettlementKind[] = ["B2B", "EXPORT", "CHANNEL", "OTHER"];
 const S_STATUS: SettlementStatus[] = ["OPEN", "PARTIAL", "PAID", "CANCELLED"];
+const D_KINDS: DemandSignal["kind"][] = ["PREORDER", "INQUIRY"];
+const D_STATUS: DemandSignal["status"][] = ["OPEN", "DONE", "CANCELLED"];
 const SALE_SOURCES: SalesRecord["source"][] = ["manual", "csv", "api"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -169,6 +176,13 @@ export function parseTransfer(text: string): ParsedTransfer | { fatal: string } 
     if (!month || target == null) return bad("월 목표", i);
     monthlyTargets.push({ month, revenueTarget: target, note: optStr(v.note, 200) });
   });
+  const demandSignals: DemandSignal[] = [];
+  arr("demandSignals").forEach((v, i) => {
+    if (!isObj(v)) return bad("국가별 수요", i);
+    const id = str(v.id, 80), country = str(v.country, 40), productId = str(v.productId, 80), kind = oneOf(v.kind, D_KINDS), quantity = int(v.quantity, 1, 1e7), status = oneOf(v.status, D_STATUS);
+    if (!id || !country || !productId || !pIds.has(productId) || !kind || quantity == null || !status) return bad("국가별 수요", i);
+    demandSignals.push({ id, country, productId, kind, quantity, dueOn: date(v.dueOn), counterparty: optStr(v.counterparty, 80), note: optStr(v.note, 200), status, createdAt: typeof v.createdAt === "string" ? v.createdAt.slice(0, 40) : new Date().toISOString() });
+  });
   const org = isObj(raw.org) ? raw.org : {};
   return {
     errors,
@@ -179,7 +193,7 @@ export function parseTransfer(text: string): ParsedTransfer | { fatal: string } 
       orgName: str(raw.orgName, 100) ?? "",
       // 운영 기준값은 범위 안 값만 (resolvePlanning이 범위 밖·모르는 값은 기본값으로)
       org: { pilotStartedOn: date(org.pilotStartedOn), axOwnerName: optStr(org.axOwnerName, 60), planning: isObj(org.planning) ? planningPatch(resolvePlanning({ planning: org.planning as Partial<PlanningSettings> })) : null },
-      channels, products, inventory, sales, settlements, monthlyTargets,
+      channels, products, inventory, sales, settlements, monthlyTargets, demandSignals,
     },
   };
 }
@@ -196,6 +210,8 @@ export interface TransferPlan {
   sales: { create: Omit<SalesRecord, "id">[]; duplicate: number };
   settlements: { create: Settlement[]; matched: number };
   targets: { create: MonthlyTarget[]; matched: number };
+  /** 국가별 수요 — Live에 migration 013이 없으면 가져오지 않고 건수만 알린다 */
+  demand: { create: DemandSignal[]; matched: number; notReady: number };
   org: { pilotStartedOn?: string; axOwnerName?: string; planning?: Partial<PlanningSettings> };
   /** 가져올 Demo 이름 채널 (가져온 뒤 이름 변경 권장) */
   demoNamedChannels: string[];
@@ -254,6 +270,10 @@ export function planTransfer(f: TransferFile, cur: DataSnapshot): TransferPlan {
   }
   const curMonths = new Set((cur.monthlyTargets ?? []).map((t) => t.month));
   const tCreate = (f.monthlyTargets ?? []).filter((t) => !curMonths.has(t.month));
+  const curDm = new Set((cur.demandSignals ?? []).map((d) => d.id));
+  const dmAll = (f.demandSignals ?? []).filter((d) => pMap.get(d.productId));
+  const dmNew = dmAll.filter((d) => !curDm.has(d.id)).map((d) => ({ ...d, id: UUID.test(d.id) ? d.id : uuidv4(), productId: pMap.get(d.productId)! }));
+  const dmReady = cur.demandReady !== false;
   const org: TransferPlan["org"] = {};
   if (!cur.org.pilotStartedOn && f.org.pilotStartedOn) org.pilotStartedOn = f.org.pilotStartedOn;
   if (!cur.org.axOwnerName?.trim() && f.org.axOwnerName) org.axOwnerName = f.org.axOwnerName;
@@ -266,9 +286,10 @@ export function planTransfer(f: TransferFile, cur: DataSnapshot): TransferPlan {
     sales: { create: salesCreate, duplicate: dup },
     settlements: { create: stCreate, matched: stMatched },
     targets: { create: tCreate, matched: (f.monthlyTargets ?? []).length - tCreate.length },
+    demand: { create: dmReady ? dmNew : [], matched: dmAll.length - dmNew.length, notReady: dmReady ? 0 : dmNew.length },
     org,
     demoNamedChannels: chCreate.filter((c) => /demo/i.test(c.name)).map((c) => c.name),
-    empty: !chCreate.length && !pCreate.length && !inventory.length && !salesCreate.length && !stCreate.length && !tCreate.length && !Object.keys(org).length,
+    empty: !chCreate.length && !pCreate.length && !inventory.length && !salesCreate.length && !stCreate.length && !tCreate.length && !(dmReady && dmNew.length) && !Object.keys(org).length,
   };
 }
 
@@ -286,5 +307,6 @@ export async function applyTransfer(plan: TransferPlan, s: DataSource, onProgres
   }
   for (const st of plan.settlements.create) await s.upsertSettlement(st);
   for (const t of plan.targets.create) await s.upsertMonthlyTarget(t);
+  for (const d of plan.demand?.create ?? []) await s.upsertDemandSignal(d);
   if (Object.keys(plan.org).length) await s.updateOrg(plan.org);
 }

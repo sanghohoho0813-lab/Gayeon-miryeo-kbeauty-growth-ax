@@ -277,6 +277,26 @@ export interface TechAsset {
   updatedAt: string;
 }
 
+/** 국가별 수요 (PASS 60, D-178) — 나라별 확정 선주문과 문의·예상 수량. 사람이 입력한다 (시스템이 만들지 않는다).
+    PREORDER = 확정된 선주문 · INQUIRY = 문의·예상 (확정 전). 출고했거나 취소된 것은 DONE·CANCELLED로 남기고 계산에서 뺀다 */
+export type DemandKind = "PREORDER" | "INQUIRY";
+export type DemandStatus = "OPEN" | "DONE" | "CANCELLED";
+export interface DemandSignal {
+  id: string;
+  country: string;
+  productId: string;
+  kind: DemandKind;
+  quantity: number;
+  /** 납기 희망일 (YYYY-MM-DD) — 없으면 판정하지 않고 '보류' */
+  dueOn: string | null;
+  counterparty?: string | null;
+  note?: string | null;
+  status: DemandStatus;
+  createdAt: string;
+  updatedAt?: string | null;
+  createdBy?: string | null;
+}
+
 /** 월 매출 목표 — 대표가 입력 (시스템이 만들지 않는다) */
 export interface MonthlyTarget {
   month: string; // YYYY-MM

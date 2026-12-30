@@ -25,6 +25,7 @@ const SUB_PAGES: Omit<Item, "id" | "group">[] = [
   { label: "대표 보고 모드 (슬라이드)", hint: "대시보드", href: "/ax/present", keys: "보고 발표 슬라이드 프레젠테이션 회의 경영 present" },
   { label: "재고 현황", hint: "상품·재고·생산", href: "/ax/products?tab=inventory", keys: "재고 품절 소진 안전재고 입고예정" },
   { label: "OEM 생산 · 생산 착수 일정", hint: "상품·재고·생산", href: "/ax/products?tab=production", keys: "생산 착수 마감 리드타임 생산기간 moq oem 발주" },
+  { label: "국가별 수요 · 선주문 판단", hint: "상품·재고·생산", href: "/ax/products?tab=demand", keys: "국가 나라 수출 선주문 문의 바이어 납기 수요 추천 보류 제외" },
   { label: "B2B 거래처", hint: "채널·B2B·수출", href: "/ax/channels?tab=b2b", keys: "b2b 도매 납품 거래처", requires: "view_commercial" },
   { label: "수출", hint: "채널·B2B·수출", href: "/ax/channels?tab=export", keys: "수출 해외 export", requires: "view_commercial" },
   { label: "정산·미수금", hint: "채널·B2B·수출", href: "/ax/channels?tab=settlements", keys: "정산 미수금 입금 연체 받을돈 청구", requires: "view_financials" },

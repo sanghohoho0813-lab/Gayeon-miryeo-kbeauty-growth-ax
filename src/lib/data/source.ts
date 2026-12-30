@@ -25,6 +25,7 @@ import type {
   ImportBatch,
   ImportKind,
   Role,
+  DemandSignal,
 } from "../types";
 import type { DataMode } from "../config";
 
@@ -55,6 +56,10 @@ export interface DataSnapshot {
   settlements: Settlement[];
   /** 월 매출 목표 — 조회 OWNER/ADMIN, 입력 OWNER (migration 008) */
   monthlyTargets: MonthlyTarget[];
+  /** 국가별 수요 — 확정 선주문·문의 (PASS 60, migration 013). Live에서 013 전이면 빈 배열 */
+  demandSignals?: DemandSignal[];
+  /** 국가별 수요 저장 가능 (Live: migration 013 적용) */
+  demandReady?: boolean;
   /** 파일 가져오기 기록 최근 50건 (PASS 28) — Live에서 migration 011 전이면 빈 배열 */
   importBatches?: ImportBatch[];
   /** 가져오기 기록·되돌리기 사용 가능 (Live: migration 011 적용) */
@@ -119,6 +124,10 @@ export interface DataSource {
   lockBaseline(b: Omit<KpiBaseline, "id" | "lockedAt" | "supersededAt">): Promise<void>;
   upsertSettlement(s: Settlement): Promise<void>;
   upsertMonthlyTarget(t: MonthlyTarget): Promise<void>;
+  /** 국가별 수요 추가·고치기·출고/취소 표시 (PASS 60) — 대표·관리자 (DB 정책 demand_modify) */
+  upsertDemandSignal(d: DemandSignal): Promise<void>;
+  /** 잘못 넣은 수요 지우기 — 대표·관리자 */
+  deleteDemandSignal(id: string): Promise<void>;
   deleteMonthlyTarget(month: string): Promise<void>;
   /** 운영자가 고객 구매를 기록 (source=STAFF) */
   addStaffPurchase(p: Omit<CustomerPurchase, "id" | "createdAt" | "source">): Promise<void>;

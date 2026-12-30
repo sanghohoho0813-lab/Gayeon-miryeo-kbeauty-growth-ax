@@ -33,6 +33,8 @@ export function backupSignature(f: TransferFile): string {
     f.settlements.length, sum(f.settlements, (s) => s.amount), sum(f.settlements, (s) => s.paidAmount),
     (f.monthlyTargets ?? []).length, sum(f.monthlyTargets ?? [], (t) => t.revenueTarget),
     f.org.pilotStartedOn ?? "", f.org.axOwnerName ?? "",
+    // PASS 60: 국가별 수요는 있을 때만 붙인다 — 없는 사람의 지문(이전 백업 기록)이 바뀌지 않게
+    ...((f.demandSignals ?? []).length ? [`dm${(f.demandSignals ?? []).length}`, sum(f.demandSignals ?? [], (d) => d.quantity), (f.demandSignals ?? []).map((d) => d.status[0]).join("")] : []),
   ].join("|");
 }
 

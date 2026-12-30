@@ -8,6 +8,7 @@ import type {
   B2BAccount, Channel, CustomerEvent, CustomerProfile, ExportRecord, GrowthAction, ActionEvent,
   CustomerAccount, CustomerPurchase, ImportBatch, Inventory, KpiBaseline, Product, ProductionPlan, ProofEvent, SalesRecord, Settlement, TechAsset,
   OrgSettings, Role,
+  DemandSignal,
 } from "../types";
 
 /* LIVE 저장소 — Supabase만 사용. 오류는 그대로 throw → 화면에서 Error State.
@@ -36,6 +37,7 @@ const toInventory = (r: Row): Inventory => ({ productId: r.product_id, currentSt
 const toProduction = (r: Row): ProductionPlan => ({ id: r.id, productId: r.product_id, partner: r.partner, lastProducedAt: r.last_produced_at, quantity: r.quantity, expectedArrival: r.expected_arrival, status: r.status, nextRecommendedAt: r.next_recommended_at });
 const toChannel = (r: Row): Channel => ({ id: r.id, name: r.name, type: r.type, avgDiscountRate: Number(r.avg_discount_rate), active: r.active, inputCycle: r.input_cycle ?? undefined });
 const toSale = (r: Row): SalesRecord => ({ id: r.id, productId: r.product_id, channelId: r.channel_id, saleDate: r.sale_date, units: r.units, revenue: Number(r.revenue), source: r.source, importBatchId: r.import_batch_id ?? null });
+const toDemand = (r: Row): DemandSignal => ({ id: r.id, country: r.country, productId: r.product_id, kind: r.kind, quantity: Number(r.quantity), dueOn: r.due_on ?? null, counterparty: r.counterparty ?? null, note: r.note ?? null, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at ?? null, createdBy: r.created_by_email ?? null });
 const toImportBatch = (r: Row): ImportBatch => ({ id: r.id, kind: r.kind, fileName: r.file_name ?? "", rowCount: Number(r.row_count ?? 0), createdAt: r.created_at, createdBy: r.created_by_email ?? null, undoneAt: r.undone_at ?? null, undoneBy: r.undone_by_email ?? null });
 /** 판매 저장 한 번에 보내는 행 수 — 큰 파일을 나눠 보내 요청 크기·시간 한도를 넘지 않게 (PASS 28) */
 export const SALES_CHUNK = 500;
@@ -93,7 +95,7 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
   return {
     mode: "live",
     async loadAx(): Promise<DataSnapshot> {
-      const [o, products, inventory, production, channels, sales, b2b, exports, customers, events, actions, aevents, proofs, tech, baselines, accounts, purchases, settlements, targets, batches] = await Promise.all([
+      const [o, products, inventory, production, channels, sales, b2b, exports, customers, events, actions, aevents, proofs, tech, baselines, accounts, purchases, settlements, targets, batches, demand] = await Promise.all([
         sb.from("organizations").select("*").eq("id", org).single(),
         sb.from("products").select("*").eq("organization_id", org).order("created_at"),
         sb.from("inventory").select("*").eq("organization_id", org),
@@ -115,6 +117,8 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
         sb.from("monthly_targets").select("*").eq("organization_id", org).order("month"),
         // migration 011 전이면 오류 → 기록 없이(되돌리기 숨김) 계속
         sb.from("import_batches").select("*").eq("organization_id", org).order("created_at", { ascending: false }).limit(50),
+        // migration 013 전이면 오류 → 국가별 수요 없이(입력 막음) 계속 (PASS 60)
+        sb.from("demand_signals").select("*").eq("organization_id", org).order("created_at").limit(2000),
       ]);
       if (targets.error) throw new Error(`${targets.error.message} — supabase/migrations/008 적용 여부를 확인하세요`);
       for (const r of [accounts, purchases, settlements]) if (r.error) throw new Error(`${r.error.message} — supabase/migrations/007 적용 여부를 확인하세요`);
@@ -147,6 +151,8 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
         monthlyTargets: must<Row[]>(targets).map((r) => ({ month: r.month, revenueTarget: Number(r.revenue_target), note: r.note ?? null, setBy: r.set_by ?? null, updatedAt: r.updated_at })),
         importBatches: batches.error ? [] : must<Row[]>(batches).map(toImportBatch),
         importLogReady: !batches.error,
+        demandSignals: demand.error ? [] : must<Row[]>(demand).map(toDemand),
+        demandReady: !demand.error,
         loadedAt: new Date().toISOString(),
       };
     },
@@ -305,6 +311,15 @@ export function createLiveSource(sb: SupabaseClient, orgId: string, userId: stri
     },
     async upsertMonthlyTarget(t) {
       must(await sb.from("monthly_targets").upsert({ organization_id: org, month: t.month, revenue_target: t.revenueTarget, note: t.note ?? null }, { onConflict: "organization_id,month" }).select("month"));
+    },
+    async upsertDemandSignal(d) {
+      must(await sb.from("demand_signals").upsert({
+        id: d.id, organization_id: org, country: d.country, product_id: d.productId, kind: d.kind, quantity: d.quantity,
+        due_on: d.dueOn, counterparty: d.counterparty ?? null, note: d.note ?? null, status: d.status,
+      }).select("id"));
+    },
+    async deleteDemandSignal(id) {
+      must(await sb.from("demand_signals").delete().eq("organization_id", org).eq("id", id).select("id"));
     },
     async deleteMonthlyTarget(month) {
       must(await sb.from("monthly_targets").delete().eq("organization_id", org).eq("month", month).select("month"));

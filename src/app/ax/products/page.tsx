@@ -1,5 +1,6 @@
 "use client";
 
+import { DemandTab } from "@/components/ax/DemandBoard";
 import { Suspense, useEffect, useState } from "react";
 import { deadlineLabel } from "@/lib/scenario";
 import { useBusy } from "@/lib/use-busy";
@@ -36,6 +37,7 @@ const TABS = [
   { id: "products", label: "상품" },
   { id: "inventory", label: "재고" },
   { id: "production", label: "OEM 생산" },
+  { id: "demand", label: "국가별 수요" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -60,6 +62,7 @@ function Inner() {
       {tab === "products" && <ProductsTab onSelect={setSelected} />}
       {tab === "inventory" && <InventoryTab key={params.get("status") ?? ""} initialStatus={params.get("status")} onSelect={setSelected} />}
       {tab === "production" && <ProductionTab />}
+      {tab === "demand" && <DemandTab />}
       <ProductDrawer product={selected} onClose={closeDrawer} />
     </div>
   );

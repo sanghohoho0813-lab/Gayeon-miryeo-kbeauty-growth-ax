@@ -9,6 +9,7 @@ import { demoInventory, demoProduction } from "../demo/inventory";
 import { demoSales } from "../demo/sales";
 import { demoCustomerEvents, demoCustomers, demoTechAssets, linkSeedFunnelSessions } from "../demo/customers";
 import { demoCustomerAccounts, demoCustomerPurchases, demoSettlements } from "../demo/stage2";
+import { demoDemandSignals } from "../demo/demand";
 import { addDaysISO, daysBetween, todayISO } from "../date";
 
 /* DEMO 저장소 — localStorage 단일 JSON DB (DECISIONS D-002).
@@ -40,6 +41,8 @@ interface DemoDB extends Omit<DataSnapshot, "loadedAt"> {
   pass10?: boolean;
   /** PASS 33: 시드 고객 행동 전환 흐름 방문 번호 맞춤 (D-113) */
   pass33?: boolean;
+  /** PASS 60: 국가별 수요 시연 자료를 넣음 (D-178) */
+  pass60?: boolean;
   /** PASS 11: 샘플 자료 연습 모드 — 시드 없이 시작 */
   practice?: boolean;
   beautyResults: DemoBeautyResult[];
@@ -72,12 +75,14 @@ function seed(): DemoDB {
     customerPurchases: demoCustomerPurchases(),
     settlements: demoSettlements(),
     monthlyTargets: [],
+    demandSignals: demoDemandSignals(),
     importBatches: [],
     beautyResults: [],
     stage2: true,
     seedSales: 2,
     pass10: true,
     pass33: true,
+    pass60: true,
   };
 }
 
@@ -89,8 +94,8 @@ function emptyPractice(): DemoDB {
     org: { name: "샘플 연습 (Demo)", pilotStartedOn: null },
     products: [], inventory: [], production: [], channels: [], sales: [], b2b: [], exports: [],
     customers: [], customerEvents: [], actions: [], actionEvents: [], proofEvents: [], techAssets: [], baselines: [],
-    customerAccounts: [], customerPurchases: [], settlements: [], monthlyTargets: [], importBatches: [], beautyResults: [],
-    stage2: true, seedSales: 2, pass10: true, pass33: true, practice: true,
+    customerAccounts: [], customerPurchases: [], settlements: [], monthlyTargets: [], demandSignals: [], importBatches: [], beautyResults: [],
+    stage2: true, seedSales: 2, pass10: true, pass33: true, pass60: true, practice: true,
   };
 }
 
@@ -104,6 +109,7 @@ function rebase(db: DemoDB): DemoDB {
   db.customerEvents = db.customerEvents.map((e) => (e.origin === "seed" ? { ...e, createdAt: new Date(Date.parse(e.createdAt) + ms).toISOString() } : e));
   db.customerPurchases = (db.customerPurchases ?? []).map((p) => (p.id.startsWith("demo-pur-") ? { ...p, purchasedOn: addDaysISO(p.purchasedOn, delta) } : p));
   db.settlements = (db.settlements ?? []).map((x) => (x.id.startsWith("demo-st-") ? { ...x, issuedOn: addDaysISO(x.issuedOn, delta), dueOn: x.dueOn ? addDaysISO(x.dueOn, delta) : x.dueOn, paidOn: x.paidOn ? addDaysISO(x.paidOn, delta) : x.paidOn } : x));
+  db.demandSignals = (db.demandSignals ?? []).map((x) => (x.id.startsWith("demo-dm-") ? { ...x, dueOn: x.dueOn ? addDaysISO(x.dueOn, delta) : x.dueOn, createdAt: new Date(Date.parse(x.createdAt) + ms).toISOString() } : x));
   db.seededOn = today;
   return db;
 }
@@ -122,6 +128,14 @@ function read(): DemoDB {
         parsed.baselines ??= []; // PASS 2에서 추가된 필드
         parsed.monthlyTargets ??= []; // PASS 10
         parsed.importBatches ??= []; // PASS 28
+        if (!parsed.pass60) {
+          // PASS 60 (D-178): 국가별 수요 시연 자료 — 연습 모드(빈 상태로 시작)에는 넣지 않는다
+          // 시연 자료의 기준일(seededOn)로 만든다 — 아래 rebase가 오늘까지 함께 옮긴다 (오늘 날짜로 만들면 두 번 옮겨져 납기가 밀림)
+          parsed.demandSignals = [...(parsed.practice ? [] : demoDemandSignals(parsed.seededOn)), ...(parsed.demandSignals ?? []).filter((x) => !x.id.startsWith("demo-dm-"))];
+          parsed.pass60 = true;
+          write(parsed, false);
+        }
+        parsed.demandSignals ??= [];
         if (!parsed.pass10) {
           // PASS 10: 저장된 Demo 상품에 시연용 생산기간·MOQ (직접 입력한 상품은 그대로)
           parsed.products = parsed.products.map((p) => (p.isDemo && DEMO_LEAD_TIMES[p.id] && p.leadTimeDays == null ? { ...p, ...DEMO_LEAD_TIMES[p.id] } : p));
@@ -212,7 +226,7 @@ export const demoSource: DataSource = {
   mode: "demo",
   async loadAx() {
     const db = read();
-    return { ...db, importLogReady: true, loadedAt: new Date().toISOString() };
+    return { ...db, importLogReady: true, demandReady: true, loadedAt: new Date().toISOString() };
   },
   async loadPublicProducts() {
     return read().products.filter((p) => p.isPublished);
@@ -297,6 +311,8 @@ export const demoSource: DataSource = {
   updateOrg: (patch) => mutate((db) => void (db.org = { ...db.org, ...patch })),
   upsertMonthlyTarget: (t) => mutate((db) => void (db.monthlyTargets = upsertBy(db.monthlyTargets ?? [], { ...t, setBy: t.setBy ?? "대표 (Demo)", updatedAt: new Date().toISOString() }, (x) => x.month))),
   deleteMonthlyTarget: (month) => mutate((db) => void (db.monthlyTargets = (db.monthlyTargets ?? []).filter((x) => x.month !== month))),
+  upsertDemandSignal: (d) => mutate((db) => void (db.demandSignals = upsertBy(db.demandSignals ?? [], { ...d, updatedAt: new Date().toISOString() }, (x) => x.id))),
+  deleteDemandSignal: (id) => mutate((db) => void (db.demandSignals = (db.demandSignals ?? []).filter((x) => x.id !== id))),
   upsertSettlement: (st) => mutate((db) => void (db.settlements = upsertBy(db.settlements, { ...withId(st), updatedAt: new Date().toISOString() }, (x) => x.id))),
   addStaffPurchase: (p) =>
     mutate((db) => {

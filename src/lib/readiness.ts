@@ -63,6 +63,7 @@ const SCHEMA: { id: string; label: string; probes: [string, string?][]; rpc?: st
   { id: "m010", label: "채널별 판매 입력 주기 (010)", probes: [["channels", "input_cycle"]], file: "010" },
   { id: "m011", label: "파일 가져오기 기록·되돌리기 (011)", probes: [["import_batches"], ["sales_records", "import_batch_id"], ["settlements", "import_batch_id"]], file: "011" },
   { id: "m012", label: "처리 당시 역할 기록 (012)", probes: [["action_events", "actor_role"], ["proof_events", "actor_role"]], file: "012", optional: true },
+  { id: "m013", label: "국가별 수요 (013)", probes: [["demand_signals"], ["demand_signals", "due_on"]], file: "013", optional: true },
 ];
 
 /* 익명에게 0행이어야 하는 테이블 — 구성원에게 보이는 행 수와 비교 */
@@ -76,6 +77,7 @@ const PRIVATE_TABLES: [string, string, string][] = [
   ["customer_purchases", "id", "고객 구매기록"],
   ["growth_actions", "id", "Action"],
   ["import_batches", "id", "파일 가져오기 기록"],
+  ["demand_signals", "id", "국가별 수요"],
 ];
 
 export interface ReadinessInput {

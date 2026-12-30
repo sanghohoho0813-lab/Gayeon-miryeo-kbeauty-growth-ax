@@ -66,7 +66,7 @@ export function TransferCard() {
         <div className="mt-3 grid gap-3 @3xl:grid-cols-2">
           <div className="rounded-xl border p-3.5" style={{ borderColor: "var(--border)" }}>
             <div className="flex items-center gap-2 font-semibold"><DatabaseBackup size={17} aria-hidden /> 백업 파일 받기</div>
-            <p className="mt-1 text-[0.84rem] tabular" data-testid="transfer-summary">실데이터: 상품 {summary.products} · 채널 {summary.channels} · 재고 {summary.inventory} · 판매 {summary.sales.toLocaleString()} · 정산 {summary.settlements} · 월 목표 {summary.targets}{summary.skippedDemoSales ? ` (Demo 상품 판매 ${summary.skippedDemoSales.toLocaleString()}건 제외)` : ""}{summary.skippedPractice ? ` · 샘플 연습 자료 ${summary.skippedPractice.toLocaleString()}건 제외` : ""}</p>
+            <p className="mt-1 text-[0.84rem] tabular" data-testid="transfer-summary">실데이터: 상품 {summary.products} · 채널 {summary.channels} · 재고 {summary.inventory} · 판매 {summary.sales.toLocaleString()} · 정산 {summary.settlements} · 월 목표 {summary.targets}{summary.demand ? ` · 국가별 수요 ${summary.demand}` : ""}{summary.skippedDemoSales ? ` (Demo 상품 판매 ${summary.skippedDemoSales.toLocaleString()}건 제외)` : ""}{summary.skippedPractice ? ` · 샘플 연습 자료 ${summary.skippedPractice.toLocaleString()}건 제외` : ""}</p>
             <BackupLastLine />
             <DemoStorageMeter />
             <button className="btn-secondary mt-2 !min-h-[40px] text-[0.86rem]" disabled={!canExport || !hasReal} onClick={download} data-testid="transfer-download">백업 파일(.json) 받기</button>
@@ -95,6 +95,7 @@ export function TransferCard() {
               <li>판매 <b>새로 {plan.sales.create.length.toLocaleString()}</b> · 중복 {plan.sales.duplicate.toLocaleString()}</li>
               <li>정산 <b>새로 {plan.settlements.create.length}</b> · 이미 있음 {plan.settlements.matched}</li>
               <li>월 목표 <b>새로 {plan.targets.create.length}</b> · 이미 있음 {plan.targets.matched}</li>
+              {(plan.demand.create.length > 0 || plan.demand.matched > 0 || plan.demand.notReady > 0) && <li>국가별 수요 <b>새로 {plan.demand.create.length}</b> · 이미 있음 {plan.demand.matched}{plan.demand.notReady ? ` · ${plan.demand.notReady}건은 migration 013 적용 후 다시 가져오기` : ""}</li>}
               <li>설정 {Object.keys(plan.org).length ? Object.keys(plan.org).map((k) => (k === "pilotStartedOn" ? "Pilot 시작일" : k === "planning" ? "운영 기준값" : "AX OWNER")).join("·") : "변경 없음"}</li>
             </ul>
             <p className="mt-2 text-[0.8rem] text-ink-soft">이미 있는 상품(SKU 같음)·채널(이름 같음)·정산·판매는 건너뛰고 기존 값을 바꾸지 않습니다. 여러 번 가져와도 중복되지 않습니다.</p>
